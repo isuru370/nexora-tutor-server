@@ -2,6 +2,7 @@
 
 namespace App\Services\Auth;
 
+use App\Models\CategoryType;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,15 @@ class LoginService
                 'plan' => 'trial',
                 'trial_ends_at' => now()->addDays(Tenant::TRIAL_DAYS),
             ]);
+
+            // Starting category names (Theory, Revision, Paper class)
+            foreach (CategoryType::DEFAULTS as $i => $name) {
+                CategoryType::query()->withoutGlobalScope('tenant')->create([
+                    'tenant_id' => $tenant->id,
+                    'name' => $name,
+                    'sort_order' => $i,
+                ]);
+            }
 
             $user = User::create([
                 'tenant_id' => $tenant->id,

@@ -2,6 +2,7 @@
 
 namespace App\Services\Classes;
 
+use App\Models\CategoryType;
 use App\Models\Grade;
 use App\Models\Subject;
 use App\Models\TutorClass;
@@ -41,8 +42,11 @@ class ClassService
             ]);
 
             foreach (array_values($data['categories']) as $i => $item) {
+                $type = CategoryType::findOrMake($item['name']);
+
                 $category = $class->categories()->create([
-                    'name' => $item['name'],
+                    'category_type_id' => $type->id,
+                    'name' => $type->name,
                     'fee_type' => $item['fee_type'],
                     'sort_order' => $i,
                 ]);

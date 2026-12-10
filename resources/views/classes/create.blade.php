@@ -7,6 +7,7 @@
         'subject' => old('subject', $subject ?? ''),
         'categories' => old('categories'),
         'errors' => $errors->getMessages(),
+        'categoryTypes' => $categoryTypes,
         'thisMonth' => now()->format('Y-m'),
         'endMonth' => now()->addMonths(11)->format('Y-m'),
     ];
@@ -47,9 +48,11 @@
                 name: initial.name,
                 grade: initial.grade,
                 subject: initial.subject,
-                categories: initial.categories ? restore(initial.categories) : [category('Theory')],
+                categories: initial.categories ? restore(initial.categories) : [category(initial.categoryTypes[0] ?? '')],
                 errors: initial.errors,
-                suggestions: ['Theory', 'Revision', 'Paper class'],
+                // The teacher's own category names from the database.
+                // A new name typed below is added to the list when the class is saved.
+                suggestions: initial.categoryTypes,
 
                 err(key) { return (this.errors[key] ?? [])[0] ?? ''; },
                 addCategory() {
@@ -129,7 +132,7 @@
                                     class="rounded-full px-3.5 py-1.5 text-sm font-medium ring-1"></button>
                         </template>
                     </div>
-                    <input :name="`categories[${i}][name]`" x-model="c.name" placeholder="Or type a name" class="mt-2 {{ $input }}">
+                    <input :name="`categories[${i}][name]`" x-model="c.name" placeholder="Or type a new name (it is saved to your list)" class="mt-2 {{ $input }}">
                     <p class="mt-1 text-sm text-red-600" x-text="err(`categories.${i}.name`)"></p>
                 </div>
 

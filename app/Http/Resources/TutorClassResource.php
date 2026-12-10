@@ -46,6 +46,7 @@ class TutorClassResource extends JsonResource
 
         return [
             'id' => $c->id,
+            'category_type_id' => $c->category_type_id,
             'name' => $c->name,
             'fee_type' => $c->fee_type,
             // Flat fields of the first day (older app versions read these)

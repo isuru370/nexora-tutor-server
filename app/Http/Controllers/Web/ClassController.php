@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreClassRequest;
+use App\Models\CategoryType;
 use App\Models\TutorClass;
 use App\Services\Classes\ClassQuery;
 use App\Services\Classes\ClassService;
@@ -25,7 +26,11 @@ class ClassController extends Controller
 
     public function create(Request $request): View
     {
-        return view('classes.create', ['subject' => $request->user()->tenant->subject]);
+        return view('classes.create', [
+            'subject' => $request->user()->tenant->subject,
+            // The teacher's own category names (Theory, Revision, Group class ...)
+            'categoryTypes' => CategoryType::forCurrentTenant()->pluck('name')->all(),
+        ]);
     }
 
     public function store(StoreClassRequest $request): RedirectResponse

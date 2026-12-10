@@ -50,8 +50,11 @@ When `needs_onboarding` is `true`, the app shows the onboarding screen and calls
 | POST | `/api/v1/classes` | The whole class in one request (see `StoreClassRequest`) |
 | GET | `/api/v1/classes/{id}` | |
 | DELETE | `/api/v1/classes/{id}` | Hide the class |
+| GET | `/api/v1/category-types` | The teacher's category names (starts with Theory, Revision, Paper class) |
+| POST | `/api/v1/category-types` | `name`; the same name twice returns the same row |
+| DELETE | `/api/v1/category-types/{id}` | Classes that used it keep their category |
 
-**Tables:** `grades`, `subjects` (per teacher, reused) → `tutor_classes` → `class_categories` → `class_schedules` + `fee_options` → `class_sessions` (one row per class day). Every table has `tenant_id`.
+**Tables:** `grades`, `subjects`, `category_types` (per teacher, reused) → `tutor_classes` → `class_categories` → `class_schedules` + `fee_options` → `class_sessions` (one row per class day). Every table has `tenant_id`.
 
 A class has **categories** (Theory, Revision, Paper ...). Each category has a start and end month and **one or more days a week** (day, time, optional hall), fee type (`monthly` or `weekly` = paid on each day the student comes), optional hall and **fee options** (Normal 2000, 50% discount 1000 ...). Saving makes one class day (`class_sessions`) for every week between the months.
 

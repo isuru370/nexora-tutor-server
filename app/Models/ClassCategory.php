@@ -19,6 +19,7 @@ class ClassCategory extends Model
     public const FEE_TYPES = [self::FEE_MONTHLY, self::FEE_WEEKLY];
 
     protected $fillable = [
+        'category_type_id',
         'name',
         'fee_type',
         'is_active',
@@ -36,6 +37,11 @@ class ClassCategory extends Model
     public function tutorClass(): BelongsTo
     {
         return $this->belongsTo(TutorClass::class);
+    }
+
+    public function type(): BelongsTo
+    {
+        return $this->belongsTo(CategoryType::class, 'category_type_id');
     }
 
     public function schedules(): HasMany

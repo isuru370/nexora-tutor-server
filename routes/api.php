@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ClassController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +24,10 @@ Route::prefix('v1')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::put('me', [AuthController::class, 'update']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
+
+        Route::get('category-types', [CategoryTypeController::class, 'index']);
+        Route::post('category-types', [CategoryTypeController::class, 'store']);
+        Route::delete('category-types/{categoryType}', [CategoryTypeController::class, 'destroy'])->whereNumber('categoryType');
 
         Route::get('classes', [ClassController::class, 'index']);
         Route::post('classes', [ClassController::class, 'store']);
