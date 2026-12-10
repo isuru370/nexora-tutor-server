@@ -16,6 +16,8 @@ class CategoryTypeTest extends TestCase
     private function teacher(string $mobile = '94771234567'): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+        // Same as a real sign-up (LoginService)
+        CategoryType::makeDefaultsFor($tenant);
 
         return User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'Saman'])->fresh();
     }

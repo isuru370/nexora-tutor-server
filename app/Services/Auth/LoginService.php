@@ -33,12 +33,7 @@ class LoginService
             ]);
 
             // Starting category names (Theory, Revision, Paper class)
-            // (tenant_id is not mass assignable, so it is set directly)
-            foreach (CategoryType::DEFAULTS as $i => $name) {
-                $type = new CategoryType(['name' => $name, 'sort_order' => $i]);
-                $type->tenant_id = $tenant->id;
-                $type->save();
-            }
+            CategoryType::makeDefaultsFor($tenant);
 
             $user = User::create([
                 'tenant_id' => $tenant->id,

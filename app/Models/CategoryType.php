@@ -20,6 +20,24 @@ class CategoryType extends Model
         return ['sort_order' => 'integer'];
     }
 
+    /** Theory, Revision, Paper class for a teacher (skips names they already have) */
+    public static function makeDefaultsFor(Tenant $tenant): void
+    {
+        foreach (self::DEFAULTS as $i => $name) {
+            $exists = static::query()->withoutGlobalScope('tenant')
+                ->where('tenant_id', $tenant->id)
+                ->where('name', $name)
+                ->exists();
+
+            if (! $exists) {
+                // tenant_id is not mass assignable, so it is set directly
+                $type = new static(['name' => $name, 'sort_order' => $i]);
+                $type->tenant_id = $tenant->id;
+                $type->save();
+            }
+        }
+    }
+
     /** The current teacher's list; makes the defaults the first time */
     public static function forCurrentTenant(): \Illuminate\Database\Eloquent\Collection
     {
