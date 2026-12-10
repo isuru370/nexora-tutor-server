@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StudentRequest;
+use App\Http\Resources\StudentResource;
+use App\Models\Student;
+use App\Services\Students\StudentQuery;
+use App\Services\Students\StudentService;
+use App\Support\CardNumber;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ *   GET  /api/v1/students?search=&grade=      all my students (no photo bytes)
+ *   POST /api/v1/students                     add (photo: base64)
+ *   GET  /api/v1/students/{id}
+ *   PUT  /api/v1/students/{id}                edit
+ *   GET  /api/v1/students/{id}/photo          the photo (JPEG)
+ *   GET  /api/v1/students/card/{number}       find by the printed card (QR scan)
+ */
+class StudentController extends Controller
+{
+    public function __construct(protected StudentService $students)
+    {
+    }
+
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $students = StudentQuery::search($request->string('search')->toString(), $request->input('grade'))
+            ->get();
+
+        return StudentResource::collection($students);
+    }
+
+    public function store(StudentRequest $request): JsonResponse
+    {
+        $student = $this->students->create($request->validated(), $request->input('photo'));
+
+        return (new StudentResource($student->fresh('grade')))
+            ->response()
+            ->setStatusCode($student->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function show(int $student): StudentResource
+    {
+        return new StudentResource(Student::query()->with('grade')->findOrFail($student));
+    }
+
+    public function update(StudentRequest $request, int $student): StudentResource
+    {
+        $model = Student::query()->findOrFail($student);
+        $this->students->update($model, $request->validated(), $request->input('photo'));
+
+        return new StudentResource($model->fresh('grade'));
+    }
+
+    public function photo(int $student): Response
+    {
+        $photo = Student::query()->findOrFail($student)->photo()->firstOrFail()->makeVisible('data');
+
+        return response(base64_decode($photo->data), 200, [
+            'Content-Type' => $photo->mime,
+            'Cache-Control' => 'private, max-age=31536000',
+        ]);
+    }
+
+    public function byCard(string $number): StudentResource
+    {
+        $student = Student::query()
+            ->with('grade')
+            ->where('card_number', CardNumber::normalize($number))
+            ->firstOrFail();
+
+        return new StudentResource($student);
+    }
+}

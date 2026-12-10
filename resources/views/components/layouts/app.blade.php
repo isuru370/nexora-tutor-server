@@ -24,6 +24,12 @@
                        'bg-brand-50 text-brand-700' => request()->routeIs('classes.*'),
                        'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('classes.*'),
                    ])>Classes</a>
+                <a href="{{ route('students.index') }}"
+                   @class([
+                       'rounded-lg px-3 py-2',
+                       'bg-brand-50 text-brand-700' => request()->routeIs('students.*'),
+                       'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('students.*'),
+                   ])>Students</a>
             </nav>
 
             <div class="ml-auto flex items-center gap-3 text-sm">

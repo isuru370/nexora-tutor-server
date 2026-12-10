@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ClassController;
+use App\Http\Controllers\Api\V1\StudentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -33,5 +34,12 @@ Route::prefix('v1')->group(function () {
         Route::post('classes', [ClassController::class, 'store']);
         Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class');
         Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class');
+
+        Route::get('students', [StudentController::class, 'index']);
+        Route::post('students', [StudentController::class, 'store']);
+        Route::get('students/card/{number}', [StudentController::class, 'byCard']);
+        Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student');
+        Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student');
+        Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student');
     });
 });

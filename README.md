@@ -60,6 +60,18 @@ A class has **categories** (Theory, Revision, Paper ...). Each category has a st
 
 The app sends a `client_uuid`, so a class saved offline and sent twice is made only once.
 
+## Students API (v1)
+
+| Method | URL | Notes |
+|---|---|---|
+| GET | `/api/v1/students?search=&grade=` | Name, card number or parent mobile |
+| POST | `/api/v1/students` | Phone: `card_number`, `initial_name`, `gender`, `grade`, `guardian_mobile`, `photo` (base64, optional) |
+| GET / PUT | `/api/v1/students/{id}` | Web sends every detail |
+| GET | `/api/v1/students/{id}/photo` | The JPEG |
+| GET | `/api/v1/students/card/{number}` | QR scan of the printed card |
+
+`card_number` is unique per teacher. Photos are made small (max 480 px JPEG) and kept in `student_photos` in the database, never in server files.
+
 ## Web panel
 
 `http://localhost:8000` → log in with the SMS code → Classes → **New class** (everything on one page).
