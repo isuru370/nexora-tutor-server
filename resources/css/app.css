@@ -20,3 +20,6 @@
     --color-brand-600: #27aac8;
     --color-brand-700: #1d87a2;
 }
+
+/* Alpine: hide until ready */
+[x-cloak] { display: none !important; }

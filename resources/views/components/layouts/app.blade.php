@@ -1,5 +1,19 @@
 @props(['title' => 'Nexora Tutor'])
 
+@php
+    $user = auth()->user();
+    $tenant = $user->tenant;
+
+    // [route name, active pattern, label, svg path]
+    $menu = [
+        ['classes.index', 'classes.*', 'Classes', 'M4 6h16M4 12h16M4 18h10'],
+        ['students.index', 'students.*', 'Students', 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 20a8 8 0 0 1 16 0'],
+    ];
+    $admin = [
+        ['admin.index', 'admin.*', 'Tutors & ID cards', 'M3 7h18v12H3zM7 11h4M7 15h7M16 11h2'],
+    ];
+@endphp
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -10,55 +24,108 @@
     <link rel="icon" href="{{ asset('images/nexora-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-navy-50 font-sans text-navy-900 antialiased">
-    <header class="border-b border-navy-100 bg-white">
-        <div class="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-            <a href="{{ route('classes.index') }}" class="flex items-center gap-3">
-                <img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="h-9 w-auto">
-                <span class="hidden font-semibold sm:inline">{{ request()->routeIs('admin.*') ? 'Nexora Admin' : (auth()->user()->tenant->name ?? 'Nexora Tutor') }}</span>
-            </a>
+<body class="min-h-screen bg-navy-50 font-sans text-navy-900 antialiased" x-data="{ menu: false }">
 
-            <nav class="flex items-center gap-1 text-sm font-medium">
-                <a href="{{ route('classes.index') }}"
-                   @class([
-                       'rounded-lg px-3 py-2',
-                       'bg-brand-50 text-brand-700' => request()->routeIs('classes.*'),
-                       'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('classes.*'),
-                   ])>Classes</a>
-                <a href="{{ route('students.index') }}"
-                   @class([
-                       'rounded-lg px-3 py-2',
-                       'bg-brand-50 text-brand-700' => request()->routeIs('students.*'),
-                       'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('students.*'),
-                   ])>Students</a>
-                @if (auth()->user()->isSuperAdmin())
-                    <a href="{{ route('admin.index') }}"
-                       @class([
-                           'rounded-lg px-3 py-2',
-                           'bg-navy-900 text-white' => request()->routeIs('admin.*'),
-                           'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('admin.*'),
-                       ])>Admin</a>
-                @endif
-            </nav>
-
-            <div class="ml-auto flex items-center gap-3 text-sm">
-                <span class="hidden text-navy-500 md:inline">{{ auth()->user()->name }}</span>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button class="rounded-lg px-3 py-2 text-navy-500 hover:bg-navy-50">Log out</button>
-                </form>
-            </div>
-        </div>
+    {{-- Phone / tablet: top bar with the menu button --}}
+    <header class="sticky top-0 z-30 flex items-center gap-3 border-b border-navy-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <button type="button" @click="menu = true" class="rounded-lg p-2 text-navy-700 hover:bg-navy-50" aria-label="Open menu">
+            <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="h-8 w-auto">
+        <span class="truncate font-semibold">{{ $tenant->name ?? 'Nexora Tutor' }}</span>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 py-8">
-        @if (session('status'))
-            <div class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
-                {{ session('status') }}
+    {{-- Dark background behind the open menu (phone) --}}
+    <div x-show="menu" x-transition.opacity @click="menu = false" class="fixed inset-0 z-40 bg-navy-900/40 lg:hidden" x-cloak></div>
+
+    {{-- Sidebar --}}
+    <aside class="fixed inset-y-0 left-0 z-50 flex w-72 -translate-x-full flex-col bg-navy-900 text-white transition-transform duration-200 lg:translate-x-0"
+           :class="menu && 'translate-x-0'">
+
+        {{-- Brand --}}
+        <div class="flex items-center gap-3 px-5 pt-6 pb-5">
+            <div class="rounded-xl bg-white p-1.5">
+                <img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="h-9 w-auto">
+            </div>
+            <div class="min-w-0">
+                <p class="truncate font-semibold">{{ $tenant->name ?? 'Nexora Tutor' }}</p>
+                <p class="truncate text-xs text-white/60">{{ $tenant->subject ?? 'Nexora Tutor' }}</p>
+            </div>
+            <button type="button" @click="menu = false" class="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 lg:hidden" aria-label="Close menu">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+        </div>
+
+        {{-- Menu --}}
+        <nav class="flex-1 space-y-1 overflow-y-auto px-3">
+            <p class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Teaching</p>
+            @foreach ($menu as [$route, $pattern, $label, $icon])
+                @php $active = request()->routeIs($pattern); @endphp
+                <a href="{{ route($route) }}"
+                   @class([
+                       'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                       'bg-brand-500 text-white shadow-lg shadow-brand-500/20' => $active,
+                       'text-white/70 hover:bg-white/10 hover:text-white' => ! $active,
+                   ])>
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ $icon }}"/></svg>
+                    {{ $label }}
+                </a>
+            @endforeach
+
+            @if ($user->isSuperAdmin())
+                <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Nexora admin</p>
+                @foreach ($admin as [$route, $pattern, $label, $icon])
+                    @php $active = request()->routeIs($pattern); @endphp
+                    <a href="{{ route($route) }}"
+                       @class([
+                           'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                           'bg-white text-navy-900' => $active,
+                           'text-white/70 hover:bg-white/10 hover:text-white' => ! $active,
+                       ])>
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ $icon }}"/></svg>
+                        {{ $label }}
+                    </a>
+                @endforeach
+            @endif
+        </nav>
+
+        {{-- Trial --}}
+        @if ($tenant?->plan === 'trial' && $tenant->trial_ends_at)
+            <div class="mx-4 mb-3 rounded-xl bg-white/10 px-3 py-2.5 text-xs">
+                <p class="font-semibold text-brand-300">Free trial</p>
+                <p class="text-white/70">Until {{ $tenant->trial_ends_at->format('j M Y') }}</p>
             </div>
         @endif
 
-        {{ $slot }}
+        {{-- Teacher + log out --}}
+        <div class="flex items-center gap-3 border-t border-white/10 px-5 py-4">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500 font-semibold">
+                {{ strtoupper(mb_substr($user->name ?? 'T', 0, 1)) }}
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium">{{ $user->name }}</p>
+                <p class="truncate text-xs text-white/60">{{ \App\Support\Phone::display($user->mobile) }}</p>
+            </div>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button class="rounded-lg p-2 text-white/70 hover:bg-white/10 hover:text-white" title="Log out" aria-label="Log out">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    {{-- Page --}}
+    <main class="lg:pl-72">
+        <div class="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+            @if (session('status'))
+                <div class="mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700 ring-1 ring-emerald-200">
+                    {{ session('status') }}
+                </div>
+            @endif
+
+            {{ $slot }}
+        </div>
     </main>
 </body>
 </html>
