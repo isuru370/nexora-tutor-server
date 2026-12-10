@@ -20,16 +20,15 @@
         function classForm(initial) {
             let uid = 0;
             const option = (name = '', amount = '', isDefault = false) => ({ key: ++uid, name, amount, is_default: isDefault });
+            const day = (d = '6', start = '08:00', end = '10:00', hall = '') =>
+                ({ key: ++uid, day_of_week: String(d), start_time: start, end_time: end, hall });
             const category = (name = '') => ({
                 key: ++uid,
                 name,
                 fee_type: 'monthly',
-                day_of_week: '6',
-                start_time: '08:00',
-                end_time: '10:00',
                 start_month: initial.thisMonth,
                 end_month: initial.endMonth,
-                hall: '',
+                schedules: [day()],
                 fee_options: [option('Normal', '', true)],
             });
 
@@ -38,6 +37,8 @@
                 ...category(),
                 ...c,
                 key: ++uid,
+                schedules: Object.values(c.schedules ?? {}).map((d) =>
+                    day(d.day_of_week ?? '6', d.start_time ?? '', d.end_time ?? '', d.hall ?? '')),
                 fee_options: Object.values(c.fee_options ?? {}).map((o) =>
                     option(o.name ?? '', o.amount ?? '', o.is_default === '1' || o.is_default === true)),
             }));
@@ -57,6 +58,12 @@
                 },
                 removeCategory(i) { this.categories.splice(i, 1); },
                 addOption(c) { c.fee_options.push(option()); },
+                addDay(c) {
+                    const last = c.schedules[c.schedules.length - 1];
+                    c.schedules.push(day(last ? (Number(last.day_of_week) % 7) + 1 : 6,
+                        last?.start_time ?? '08:00', last?.end_time ?? '10:00', last?.hall ?? ''));
+                },
+                removeDay(c, k) { c.schedules.splice(k, 1); },
                 removeOption(c, j) {
                     const wasDefault = c.fee_options[j].is_default;
                     c.fee_options.splice(j, 1);
@@ -126,26 +133,8 @@
                     <p class="mt-1 text-sm text-red-600" x-text="err(`categories.${i}.name`)"></p>
                 </div>
 
-                {{-- Schedule --}}
-                <div class="mt-5 grid gap-4 sm:grid-cols-3">
-                    <div>
-                        <label class="block text-sm font-medium">Day</label>
-                        <select :name="`categories[${i}][day_of_week]`" x-model="c.day_of_week" class="mt-1.5 {{ $input }}">
-                            @foreach ($days as $value => $day)
-                                <option value="{{ $value }}">{{ $day }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">Start time</label>
-                        <input type="time" :name="`categories[${i}][start_time]`" x-model="c.start_time" class="mt-1.5 {{ $input }}">
-                        <p class="mt-1 text-sm text-red-600" x-text="err(`categories.${i}.start_time`)"></p>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium">End time</label>
-                        <input type="time" :name="`categories[${i}][end_time]`" x-model="c.end_time" class="mt-1.5 {{ $input }}">
-                        <p class="mt-1 text-sm text-red-600" x-text="err(`categories.${i}.end_time`)"></p>
-                    </div>
+                {{-- Months --}}
+                <div class="mt-5 grid gap-4 sm:grid-cols-2">
                     <div>
                         <label class="block text-sm font-medium">From month</label>
                         <input type="month" :name="`categories[${i}][start_month]`" x-model="c.start_month" placeholder="2027-01" class="mt-1.5 {{ $input }}">
@@ -156,10 +145,34 @@
                         <input type="month" :name="`categories[${i}][end_month]`" x-model="c.end_month" placeholder="2027-12" class="mt-1.5 {{ $input }}">
                         <p class="mt-1 text-sm text-red-600" x-text="err(`categories.${i}.end_month`)"></p>
                     </div>
-                    <div>
-                        <label class="block text-sm font-medium">Hall <span class="text-navy-500">(optional)</span></label>
-                        <input :name="`categories[${i}][hall]`" x-model="c.hall" placeholder="Hall A" class="mt-1.5 {{ $input }}">
+                </div>
+
+                {{-- Days (one or more a week) --}}
+                <div class="mt-5">
+                    <label class="block text-sm font-medium">Days and times</label>
+                    <p class="text-xs text-navy-500">Add every day this category meets in a week.</p>
+                    <div class="mt-2 space-y-2">
+                        <template x-for="(d, k) in c.schedules" :key="d.key">
+                            <div class="rounded-xl bg-navy-50 p-3">
+                                <div class="grid grid-cols-2 gap-2 sm:grid-cols-[1.3fr_1fr_1fr_1.3fr_auto] sm:items-center">
+                                    <select :name="`categories[${i}][schedules][${k}][day_of_week]`" x-model="d.day_of_week" class="col-span-2 sm:col-span-1 {{ $input }} bg-white">
+                                        @foreach ($days as $value => $dayName)
+                                            <option value="{{ $value }}">{{ $dayName }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="time" :name="`categories[${i}][schedules][${k}][start_time]`" x-model="d.start_time" class="{{ $input }} bg-white" title="Start time">
+                                    <input type="time" :name="`categories[${i}][schedules][${k}][end_time]`" x-model="d.end_time" class="{{ $input }} bg-white" title="End time">
+                                    <input :name="`categories[${i}][schedules][${k}][hall]`" x-model="d.hall" placeholder="Hall (optional)" class="{{ $input }} bg-white">
+                                    <button type="button" x-show="c.schedules.length > 1" @click="removeDay(c, k)"
+                                            class="justify-self-end rounded-lg px-2 py-1 text-xl leading-none text-navy-500 hover:bg-white" title="Remove day">&times;</button>
+                                </div>
+                                <p class="mt-1 text-sm text-red-600"
+                                   x-text="err(`categories.${i}.schedules.${k}.start_time`) || err(`categories.${i}.schedules.${k}.end_time`)"></p>
+                            </div>
+                        </template>
                     </div>
+                    <button type="button" @click="addDay(c)" class="mt-2 text-sm font-medium text-brand-700 hover:underline">+ Add another day</button>
+                    <p class="text-sm text-red-600" x-text="err(`categories.${i}.schedules`)"></p>
                 </div>
 
                 {{-- Fee type --}}

@@ -44,9 +44,9 @@
 
                     <div class="mt-4 flex flex-wrap gap-2">
                         @foreach ($class->categories as $category)
-                            @php $schedule = $category->firstSchedule(); @endphp
                             <span class="rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy-700">
-                                {{ $category->name }}@if ($schedule) · {{ $days[$schedule->day_of_week] }} {{ substr($schedule->start_time, 0, 5) }}@endif
+                                {{ $category->name }} ·
+                                {{ $category->schedules->sortBy('id')->map(fn ($s) => $days[$s->day_of_week].' '.substr($s->start_time, 0, 5))->join(', ') }}
                             </span>
                         @endforeach
                     </div>

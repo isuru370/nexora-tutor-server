@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Creates a whole class in one go (mobile app and web use the same code):
- * grade + subject (reused) -> class -> categories -> schedule + fee options
+ * grade + subject (reused) -> class -> categories -> schedules (days) + fee options
  * -> weekly class days.
  */
 class ClassService
@@ -47,14 +47,18 @@ class ClassService
                     'sort_order' => $i,
                 ]);
 
-                $schedule = $category->schedules()->create([
-                    'day_of_week' => (int) $item['day_of_week'],
-                    'start_time' => $item['start_time'],
-                    'end_time' => $item['end_time'],
-                    'start_month' => $item['start_month'].'-01',
-                    'end_month' => $item['end_month'].'-01',
-                    'hall' => filled($item['hall'] ?? null) ? $item['hall'] : null,
-                ]);
+                // One schedule per day of the week the category meets
+                $schedules = [];
+                foreach (array_values($item['schedules']) as $day) {
+                    $schedules[] = $category->schedules()->create([
+                        'day_of_week' => (int) $day['day_of_week'],
+                        'start_time' => $day['start_time'],
+                        'end_time' => $day['end_time'],
+                        'start_month' => $item['start_month'].'-01',
+                        'end_month' => $item['end_month'].'-01',
+                        'hall' => filled($day['hall'] ?? null) ? $day['hall'] : null,
+                    ]);
+                }
 
                 $options = array_values($item['fee_options']);
                 $defaultIndex = collect($options)->search(fn ($o) => ! empty($o['is_default']));
@@ -69,7 +73,9 @@ class ClassService
                     ]);
                 }
 
-                $this->sessions->generate($schedule, $class->id);
+                foreach ($schedules as $schedule) {
+                    $this->sessions->generate($schedule, $class->id);
+                }
             }
 
             return $class;

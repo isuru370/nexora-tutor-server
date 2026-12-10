@@ -42,14 +42,15 @@ class TutorClassResource extends JsonResource
     private function category(ClassCategory $c): array
     {
         $schedules = $c->relationLoaded('schedules') ? $c->schedules : collect();
-        $first = $c->relationLoaded('schedules') ? $c->firstSchedule() : null;
+        $first = $schedules->sortBy('id')->first();
 
         return [
             'id' => $c->id,
             'name' => $c->name,
             'fee_type' => $c->fee_type,
+            // Flat fields of the first day (older app versions read these)
             ...($first ? $this->schedule($first) : []),
-            'schedules' => $schedules->map(fn (ClassSchedule $s) => ['id' => $s->id] + $this->schedule($s))->values(),
+            'schedules' => $schedules->sortBy('id')->map(fn (ClassSchedule $s) => ['id' => $s->id] + $this->schedule($s))->values(),
             'fee_options' => $c->relationLoaded('feeOptions')
                 ? $c->feeOptions->map(fn (FeeOption $o) => [
                     'id' => $o->id,

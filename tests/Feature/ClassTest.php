@@ -36,12 +36,11 @@ class ClassTest extends TestCase
                 [
                     'name' => 'Theory',
                     'fee_type' => 'monthly',
-                    'day_of_week' => 6,           // Saturday
-                    'start_time' => '08:00',
-                    'end_time' => '10:00',
                     'start_month' => '2027-01',
                     'end_month' => '2027-03',
-                    'hall' => null,
+                    'schedules' => [
+                        ['day_of_week' => 6, 'start_time' => '08:00', 'end_time' => '10:00', 'hall' => null], // Saturday
+                    ],
                     'fee_options' => [
                         ['name' => 'Normal', 'amount' => 2000],
                         ['name' => '50% discount', 'amount' => 1000],
@@ -51,12 +50,11 @@ class ClassTest extends TestCase
                 [
                     'name' => 'Revision',
                     'fee_type' => 'weekly',
-                    'day_of_week' => 7,           // Sunday
-                    'start_time' => '14:00',
-                    'end_time' => '16:00',
                     'start_month' => '2027-01',
                     'end_month' => '2027-01',
-                    'hall' => 'Hall A',
+                    'schedules' => [
+                        ['day_of_week' => 7, 'start_time' => '14:00', 'end_time' => '16:00', 'hall' => 'Hall A'], // Sunday
+                    ],
                     'fee_options' => [
                         ['name' => 'Normal', 'amount' => 2500],
                         ['name' => 'With theory', 'amount' => 1800],
@@ -117,12 +115,12 @@ class ClassTest extends TestCase
 
         $this->postJson('/api/v1/classes', $this->payload([
             'categories' => [[
-                'end_time' => '07:00',
+                'schedules' => [['end_time' => '07:00']],
                 'end_month' => '2026-12',
                 'fee_options' => [['amount' => -5]],
             ]],
         ]))->assertStatus(422)->assertJsonValidationErrors([
-            'categories.0.end_time',
+            'categories.0.schedules.0.end_time',
             'categories.0.end_month',
             'categories.0.fee_options.0.amount',
         ]);
@@ -132,6 +130,53 @@ class ClassTest extends TestCase
             ->assertJsonValidationErrors('categories');
 
         $this->assertSame(0, TutorClass::query()->withoutGlobalScope('tenant')->count());
+    }
+
+    public function test_a_category_can_meet_on_several_days_a_week(): void
+    {
+        Sanctum::actingAs($this->teacher());
+
+        $payload = $this->payload();
+        $payload['categories'][0]['schedules'][] = ['day_of_week' => 3, 'start_time' => '16:00', 'end_time' => '18:00', 'hall' => 'Hall B'];
+
+        $response = $this->postJson('/api/v1/classes', $payload)
+            ->assertCreated()
+            ->assertJsonCount(2, 'data.categories.0.schedules')
+            ->assertJsonPath('data.categories.0.schedules.1.day_of_week', 3)
+            ->assertJsonPath('data.categories.0.schedules.1.hall', 'Hall B');
+
+        // Theory Jan-Mar 2027: 13 Saturdays + 13 Wednesdays, Revision: 5 Sundays
+        $response->assertJsonPath('data.sessions_count', 31);
+    }
+
+    public function test_two_times_on_the_same_day_must_not_overlap(): void
+    {
+        Sanctum::actingAs($this->teacher());
+
+        $payload = $this->payload();
+        $payload['categories'][0]['schedules'][] = ['day_of_week' => 6, 'start_time' => '09:00', 'end_time' => '11:00'];
+
+        $this->postJson('/api/v1/classes', $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('categories.0.schedules.1.start_time');
+
+        // Morning + evening on the same day is fine
+        $payload['categories'][0]['schedules'][1] = ['day_of_week' => 6, 'start_time' => '16:00', 'end_time' => '18:00'];
+        $this->postJson('/api/v1/classes', $payload)->assertCreated();
+    }
+
+    public function test_the_older_one_day_shape_still_works(): void
+    {
+        Sanctum::actingAs($this->teacher());
+
+        $payload = $this->payload();
+        unset($payload['categories'][0]['schedules'], $payload['categories'][1]['schedules']);
+        $payload['categories'][0] += ['day_of_week' => 6, 'start_time' => '08:00', 'end_time' => '10:00'];
+        $payload['categories'][1] += ['day_of_week' => 7, 'start_time' => '14:00', 'end_time' => '16:00', 'hall' => 'Hall A'];
+
+        $this->postJson('/api/v1/classes', $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.sessions_count', 18);
     }
 
     public function test_a_class_can_run_for_up_to_24_months(): void

@@ -32,16 +32,18 @@
                     </span>
                 </div>
 
-                @foreach ($category->schedules as $schedule)
-                    <dl class="mt-4 space-y-2 text-sm">
-                        <div class="flex justify-between"><dt class="text-navy-500">Day</dt><dd class="font-medium">{{ $days[$schedule->day_of_week] }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-navy-500">Time</dt><dd class="font-medium">{{ substr($schedule->start_time, 0, 5) }} – {{ substr($schedule->end_time, 0, 5) }}</dd></div>
-                        <div class="flex justify-between"><dt class="text-navy-500">Months</dt><dd class="font-medium">{{ $schedule->start_month->format('M Y') }} – {{ $schedule->end_month->format('M Y') }}</dd></div>
-                        @if ($schedule->hall)
-                            <div class="flex justify-between"><dt class="text-navy-500">Hall</dt><dd class="font-medium">{{ $schedule->hall }}</dd></div>
-                        @endif
-                    </dl>
-                @endforeach
+                @php $first = $category->firstSchedule(); @endphp
+                @if ($first)
+                    <p class="mt-3 text-sm text-navy-500">{{ $first->start_month->format('M Y') }} – {{ $first->end_month->format('M Y') }}</p>
+                @endif
+                <ul class="mt-3 space-y-2">
+                    @foreach ($category->schedules->sortBy('id') as $schedule)
+                        <li class="flex items-center justify-between rounded-xl bg-navy-50 px-3 py-2 text-sm">
+                            <span class="font-medium">{{ $days[$schedule->day_of_week] }}</span>
+                            <span>{{ substr($schedule->start_time, 0, 5) }} – {{ substr($schedule->end_time, 0, 5) }}@if ($schedule->hall) · {{ $schedule->hall }}@endif</span>
+                        </li>
+                    @endforeach
+                </ul>
 
                 <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy-500">Fee options</h3>
                 <ul class="mt-2 divide-y divide-navy-50">

@@ -78,12 +78,11 @@ class WebPanelTest extends TestCase
                 [
                     'name' => 'Theory',
                     'fee_type' => 'monthly',
-                    'day_of_week' => '6',
-                    'start_time' => '08:00',
-                    'end_time' => '10:00',
                     'start_month' => '2027-01',
                     'end_month' => '2027-03',
-                    'hall' => '',
+                    'schedules' => [
+                        ['day_of_week' => '6', 'start_time' => '08:00', 'end_time' => '10:00', 'hall' => ''],
+                    ],
                     'fee_options' => [
                         ['name' => 'Normal', 'amount' => '2000', 'is_default' => '1'],
                         ['name' => '50% discount', 'amount' => '1000', 'is_default' => '0'],
