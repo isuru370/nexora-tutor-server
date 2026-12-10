@@ -32,7 +32,7 @@
                         <div>
                             <h2 class="text-lg font-semibold group-hover:text-brand-700">{{ $class->name }}</h2>
                             <p class="text-sm text-navy-500">
-                                {{ collect([$class->grade ? 'Grade '.$class->grade : null, $class->subject])->filter()->join(' · ') }}
+                                {{ collect([$class->grade ? 'Grade '.$class->grade->name : null, $class->subject?->name])->filter()->join(' · ') }}
                             </p>
                         </div>
                         @if ($class->next_session_date)
@@ -44,8 +44,9 @@
 
                     <div class="mt-4 flex flex-wrap gap-2">
                         @foreach ($class->categories as $category)
+                            @php $schedule = $category->firstSchedule(); @endphp
                             <span class="rounded-lg bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy-700">
-                                {{ $category->name }} · {{ $days[$category->day_of_week] }} {{ substr($category->start_time, 0, 5) }}
+                                {{ $category->name }}@if ($schedule) · {{ $days[$schedule->day_of_week] }} {{ substr($schedule->start_time, 0, 5) }}@endif
                             </span>
                         @endforeach
                     </div>

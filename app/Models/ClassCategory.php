@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Theory / Revision / Paper ... with its own day, time, months and fees. */
+/** Theory / Revision / Paper ... with its own schedule and fee options. */
 class ClassCategory extends Model
 {
     use BelongsToTenant, SoftDeletes;
@@ -21,12 +21,6 @@ class ClassCategory extends Model
     protected $fillable = [
         'name',
         'fee_type',
-        'day_of_week',
-        'start_time',
-        'end_time',
-        'start_month',
-        'end_month',
-        'hall',
         'is_active',
         'sort_order',
     ];
@@ -34,9 +28,6 @@ class ClassCategory extends Model
     protected function casts(): array
     {
         return [
-            'day_of_week' => 'integer',
-            'start_month' => 'date',
-            'end_month' => 'date',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
@@ -45,6 +36,17 @@ class ClassCategory extends Model
     public function tutorClass(): BelongsTo
     {
         return $this->belongsTo(TutorClass::class);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(ClassSchedule::class)->orderBy('day_of_week');
+    }
+
+    /** The app / web form use one schedule per category for now */
+    public function firstSchedule(): ?ClassSchedule
+    {
+        return $this->schedules->sortBy('id')->first();
     }
 
     public function feeOptions(): HasMany

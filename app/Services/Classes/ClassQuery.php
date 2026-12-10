@@ -19,7 +19,7 @@ class ClassQuery
     public static function detail(): Builder
     {
         return TutorClass::query()
-            ->with('categories.feeOptions')
+            ->with(['grade', 'subject', 'categories.schedules', 'categories.feeOptions'])
             ->withCount('sessions')
             ->withMin(['sessions as next_session_date' => fn ($q) => $q
                 ->where('date', '>=', today()->toDateString())

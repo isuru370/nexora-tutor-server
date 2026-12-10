@@ -2,12 +2,15 @@
 
 namespace App\Services\Classes;
 
+use App\Models\Grade;
+use App\Models\Subject;
 use App\Models\TutorClass;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Creates a whole class in one go (mobile app and web use the same code):
- * class -> categories -> fee options -> weekly class days.
+ * grade + subject (reused) -> class -> categories -> schedule + fee options
+ * -> weekly class days.
  */
 class ClassService
 {
@@ -33,21 +36,24 @@ class ClassService
             $class = TutorClass::create([
                 'client_uuid' => $data['client_uuid'] ?? null,
                 'name' => $data['name'],
-                'grade' => $data['grade'] ?? null,
-                'subject' => $data['subject'] ?? null,
+                'grade_id' => $this->gradeId($data['grade'] ?? null),
+                'subject_id' => $this->subjectId($data['subject'] ?? null),
             ]);
 
             foreach (array_values($data['categories']) as $i => $item) {
                 $category = $class->categories()->create([
                     'name' => $item['name'],
                     'fee_type' => $item['fee_type'],
+                    'sort_order' => $i,
+                ]);
+
+                $schedule = $category->schedules()->create([
                     'day_of_week' => (int) $item['day_of_week'],
                     'start_time' => $item['start_time'],
                     'end_time' => $item['end_time'],
                     'start_month' => $item['start_month'].'-01',
                     'end_month' => $item['end_month'].'-01',
-                    'hall' => $item['hall'] ?? null,
-                    'sort_order' => $i,
+                    'hall' => filled($item['hall'] ?? null) ? $item['hall'] : null,
                 ]);
 
                 $options = array_values($item['fee_options']);
@@ -63,7 +69,7 @@ class ClassService
                     ]);
                 }
 
-                $this->sessions->generate($category);
+                $this->sessions->generate($schedule, $class->id);
             }
 
             return $class;
@@ -75,5 +81,20 @@ class ClassService
     {
         $class->update(['is_active' => false]);
         $class->delete();
+    }
+
+    /** "11" -> the teacher's grade row (made the first time) */
+    protected function gradeId(?string $name): ?int
+    {
+        $name = trim((string) $name);
+
+        return $name === '' ? null : Grade::query()->firstOrCreate(['name' => $name])->id;
+    }
+
+    protected function subjectId(?string $name): ?int
+    {
+        $name = trim((string) $name);
+
+        return $name === '' ? null : Subject::query()->firstOrCreate(['name' => $name])->id;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -15,8 +16,8 @@ class TutorClass extends Model
     protected $fillable = [
         'client_uuid',
         'name',
-        'grade',
-        'subject',
+        'grade_id',
+        'subject_id',
         'is_active',
     ];
 
@@ -25,6 +26,16 @@ class TutorClass extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    public function grade(): BelongsTo
+    {
+        return $this->belongsTo(Grade::class);
+    }
+
+    public function subject(): BelongsTo
+    {
+        return $this->belongsTo(Subject::class);
     }
 
     public function categories(): HasMany

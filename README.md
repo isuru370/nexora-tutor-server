@@ -8,11 +8,12 @@ One database, many teachers. Every teacher is a **tenant**; every business table
 
 Needs PHP 8.3+, Composer and Node.js.
 
+Create an empty MySQL database `nexora_tutor` (phpMyAdmin → Databases, collation `utf8mb4_unicode_ci`), then:
+
 ```bash
 composer install
 copy .env.example .env
 php artisan key:generate
-type nul > database\database.sqlite
 php artisan migrate
 npm install
 npm run build
@@ -49,6 +50,8 @@ When `needs_onboarding` is `true`, the app shows the onboarding screen and calls
 | POST | `/api/v1/classes` | The whole class in one request (see `StoreClassRequest`) |
 | GET | `/api/v1/classes/{id}` | |
 | DELETE | `/api/v1/classes/{id}` | Hide the class |
+
+**Tables:** `grades`, `subjects` (per teacher, reused) → `tutor_classes` → `class_categories` → `class_schedules` + `fee_options` → `class_sessions` (one row per class day). Every table has `tenant_id`.
 
 A class has **categories** (Theory, Revision, Paper ...). Each category has its own day, time, start and end month, fee type (`monthly` or `weekly` = paid on each day the student comes), optional hall and **fee options** (Normal 2000, 50% discount 1000 ...). Saving makes one class day (`class_sessions`) for every week between the months.
 

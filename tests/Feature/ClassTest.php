@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\ClassSchedule;
 use App\Models\ClassSession;
+use App\Models\Grade;
+use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TutorClass;
 use App\Models\User;
@@ -79,12 +82,22 @@ class ClassTest extends TestCase
             ->assertJsonPath('data.categories.1.fee_options.1.name', 'With theory');
 
         // Saturdays Jan-Mar 2027: 13, Sundays Jan 2027: 5
-        $response->assertJsonPath('data.sessions_count', 18);
+        $response->assertJsonPath('data.sessions_count', 18)
+            ->assertJsonPath('data.grade', '11')
+            ->assertJsonPath('data.subject', 'Maths')
+            ->assertJsonPath('data.categories.0.day_of_week', 6)
+            ->assertJsonCount(1, 'data.categories.0.schedules');
         $this->assertSame(13, ClassSession::query()->withoutGlobalScope('tenant')
             ->where('class_category_id', $response->json('data.categories.0.id'))->count());
 
         $first = ClassSession::query()->withoutGlobalScope('tenant')->orderBy('date')->first();
         $this->assertSame('2027-01-02', $first->date->toDateString());
+
+        // Grade and subject are their own rows, reused by the next class
+        $this->postJson('/api/v1/classes', $this->payload(['name' => 'Grade 11 Maths B']))->assertCreated();
+        $this->assertSame(1, Grade::query()->withoutGlobalScope('tenant')->count());
+        $this->assertSame(1, Subject::query()->withoutGlobalScope('tenant')->count());
+        $this->assertSame(4, ClassSchedule::query()->withoutGlobalScope('tenant')->count());
     }
 
     public function test_the_same_phone_request_twice_makes_one_class(): void

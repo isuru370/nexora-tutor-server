@@ -2,35 +2,37 @@
 
 namespace App\Services\Classes;
 
-use App\Models\ClassCategory;
+use App\Models\ClassSchedule;
 use App\Models\ClassSession;
 use Carbon\CarbonImmutable;
 
 /**
- * Makes one class day for every week of a category:
+ * Makes one class day for every week of a schedule:
  * every <day_of_week> from the first day of start_month to the last day of end_month.
  *
- *   Theory, Saturday, 2027-01 .. 2027-03  ->  2 Jan, 9 Jan ... 27 Mar  (13 days)
+ *   Saturday, 2027-01 .. 2027-03  ->  2 Jan, 9 Jan ... 27 Mar  (13 days)
  */
 class SessionGenerator
 {
     /** @return int how many class days were made */
-    public function generate(ClassCategory $category): int
+    public function generate(ClassSchedule $schedule, int $tutorClassId): int
     {
         $dates = $this->dates(
-            CarbonImmutable::parse($category->start_month)->startOfMonth(),
-            CarbonImmutable::parse($category->end_month)->endOfMonth(),
-            (int) $category->day_of_week,
+            CarbonImmutable::parse($schedule->start_month)->startOfMonth(),
+            CarbonImmutable::parse($schedule->end_month)->endOfMonth(),
+            (int) $schedule->day_of_week,
         );
 
         $now = now();
         $rows = array_map(fn (string $date) => [
-            'tenant_id' => $category->tenant_id,
-            'tutor_class_id' => $category->tutor_class_id,
-            'class_category_id' => $category->id,
+            'tenant_id' => $schedule->tenant_id,
+            'tutor_class_id' => $tutorClassId,
+            'class_category_id' => $schedule->class_category_id,
+            'class_schedule_id' => $schedule->id,
             'date' => $date,
-            'start_time' => $category->start_time,
-            'end_time' => $category->end_time,
+            'start_time' => $schedule->start_time,
+            'end_time' => $schedule->end_time,
+            'hall' => $schedule->hall,
             'status' => ClassSession::SCHEDULED,
             'created_at' => $now,
             'updated_at' => $now,

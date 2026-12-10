@@ -9,7 +9,7 @@
         <div>
             <h1 class="text-2xl font-semibold">{{ $class->name }}</h1>
             <p class="mt-1 text-navy-500">
-                {{ collect([$class->grade ? 'Grade '.$class->grade : null, $class->subject])->filter()->join(' · ') }}
+                {{ collect([$class->grade ? 'Grade '.$class->grade->name : null, $class->subject?->name])->filter()->join(' · ') }}
                 · {{ $class->sessions_count }} class days
             </p>
         </div>
@@ -32,14 +32,16 @@
                     </span>
                 </div>
 
-                <dl class="mt-4 space-y-2 text-sm">
-                    <div class="flex justify-between"><dt class="text-navy-500">Day</dt><dd class="font-medium">{{ $days[$category->day_of_week] }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-navy-500">Time</dt><dd class="font-medium">{{ substr($category->start_time, 0, 5) }} – {{ substr($category->end_time, 0, 5) }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-navy-500">Months</dt><dd class="font-medium">{{ $category->start_month->format('M Y') }} – {{ $category->end_month->format('M Y') }}</dd></div>
-                    @if ($category->hall)
-                        <div class="flex justify-between"><dt class="text-navy-500">Hall</dt><dd class="font-medium">{{ $category->hall }}</dd></div>
-                    @endif
-                </dl>
+                @foreach ($category->schedules as $schedule)
+                    <dl class="mt-4 space-y-2 text-sm">
+                        <div class="flex justify-between"><dt class="text-navy-500">Day</dt><dd class="font-medium">{{ $days[$schedule->day_of_week] }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-navy-500">Time</dt><dd class="font-medium">{{ substr($schedule->start_time, 0, 5) }} – {{ substr($schedule->end_time, 0, 5) }}</dd></div>
+                        <div class="flex justify-between"><dt class="text-navy-500">Months</dt><dd class="font-medium">{{ $schedule->start_month->format('M Y') }} – {{ $schedule->end_month->format('M Y') }}</dd></div>
+                        @if ($schedule->hall)
+                            <div class="flex justify-between"><dt class="text-navy-500">Hall</dt><dd class="font-medium">{{ $schedule->hall }}</dd></div>
+                        @endif
+                    </dl>
+                @endforeach
 
                 <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-navy-500">Fee options</h3>
                 <ul class="mt-2 divide-y divide-navy-50">
@@ -63,7 +65,7 @@
                 @foreach ($upcoming as $session)
                     <li class="flex items-center justify-between px-5 py-3 text-sm">
                         <span class="font-medium">{{ $session->date->format('D, j M Y') }}</span>
-                        <span class="text-navy-500">{{ $session->category->name }} · {{ substr($session->start_time, 0, 5) }} – {{ substr($session->end_time, 0, 5) }}</span>
+                        <span class="text-navy-500">{{ $session->category->name }} · {{ substr($session->start_time, 0, 5) }} – {{ substr($session->end_time, 0, 5) }}@if ($session->hall) · {{ $session->hall }}@endif</span>
                     </li>
                 @endforeach
             </ul>

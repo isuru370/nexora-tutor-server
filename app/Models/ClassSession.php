@@ -17,9 +17,11 @@ class ClassSession extends Model
     protected $fillable = [
         'tutor_class_id',
         'class_category_id',
+        'class_schedule_id',
         'date',
         'start_time',
         'end_time',
+        'hall',
         'status',
         'note',
     ];
