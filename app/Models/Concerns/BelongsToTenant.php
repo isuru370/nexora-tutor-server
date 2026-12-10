@@ -17,6 +17,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * commands set it first: app(TenantContext::class)->set($tenant).
  * With no tenant set, queries return nothing (safe default), except in
  * code that explicitly calls withoutGlobalScope('tenant').
+ *
+ * Only used on Eloquent models (tells the editor where creating() etc. come from):
+ *
+ * @mixin \Illuminate\Database\Eloquent\Model
+ *
+ * @method static void creating(\Closure|callable|array|string $callback)
+ * @method static void addGlobalScope(\Illuminate\Database\Eloquent\Scope|\Closure|string $scope, \Illuminate\Database\Eloquent\Scope|\Closure|null $implementation = null)
  */
 trait BelongsToTenant
 {
