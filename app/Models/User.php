@@ -39,6 +39,7 @@ class User extends Authenticatable
     {
         return [
             'is_active' => 'boolean',
+            'is_super_admin' => 'boolean',
             'mobile_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
@@ -47,6 +48,12 @@ class User extends Authenticatable
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /** NexoraIT staff: /admin pages (never mass assignable) */
+    public function isSuperAdmin(): bool
+    {
+        return (bool) $this->is_super_admin;
     }
 
     public function isOwner(): bool

@@ -3,9 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\Student;
+use App\Services\Cards\CardService;
 use App\Support\CardNumber;
 use App\Support\Phone;
-use App\Support\TenantContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -50,8 +50,6 @@ class StudentRequest extends FormRequest
 
     public function rules(): array
     {
-        $tenantId = app(TenantContext::class)->id();
-
         // Editing: this student. Phone sending the same new student again
         // (lost connection): the one already made from that client_uuid.
         $studentId = $this->route('student')
@@ -62,13 +60,18 @@ class StudentRequest extends FormRequest
 
         return [
             'client_uuid' => ['nullable', 'uuid'],
-            'card_number' => [
-                'required', 'string', 'max:50',
-                Rule::unique('students', 'card_number')
-                    ->where('tenant_id', $tenantId)
-                    ->whereNull('deleted_at')
-                    ->ignore($studentId),
-            ],
+            // Only a card made for this teacher, free (or already this student's).
+            // Editing never changes the card: use Replace card.
+            'card_number' => $this->route('student')
+                ? ['prohibited']
+                : [
+                    'required', 'string', 'max:50',
+                    function (string $attribute, mixed $value, \Closure $fail) use ($studentId) {
+                        if ($problem = app(CardService::class)->problem($value, $studentId)) {
+                            $fail($problem);
+                        }
+                    },
+                ],
             'initial_name' => ['required', 'string', 'max:100'],
             'gender' => ['required', Rule::in(Student::GENDERS)],
             'grade' => ['nullable', 'string', 'max:50'],
@@ -107,7 +110,7 @@ class StudentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'card_number.unique' => 'This card number is already given to another student.',
+            'card_number.prohibited' => 'The card cannot be changed here. Use Replace card.',
             'guardian_mobile.regex' => 'Enter a valid mobile number, like 0771234567.',
             'student_mobile.regex' => 'Enter a valid mobile number, like 0771234567.',
             'whatsapp_mobile.regex' => 'Enter a valid mobile number, like 0771234567.',

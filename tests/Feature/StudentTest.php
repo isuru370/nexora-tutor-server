@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\IdCard;
 use App\Models\Student;
 use App\Models\StudentPhoto;
 use App\Models\Tenant;
@@ -19,6 +20,13 @@ class StudentTest extends TestCase
     private function teacher(string $mobile = '94771234567'): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+
+        // Cards the super admin made for this teacher
+        foreach (['SA-1001', 'SA-1002', 'SA-1003'] as $i => $number) {
+            $card = new IdCard(['number' => $number, 'sequence' => $i + 1]);
+            $card->tenant_id = $tenant->id;
+            $card->save();
+        }
 
         return User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'Saman'])->fresh();
     }
@@ -146,10 +154,51 @@ class StudentTest extends TestCase
         $this->getJson('/api/v1/students?search=0711111111')->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/students')->assertJsonCount(2, 'data');
 
-        // Edit keeps its own card number
-        $this->putJson("/api/v1/students/{$id}", $this->quick(['school' => 'Royal College']))
+        // Edit: every detail except the card (that is Replace card)
+        $edit = $this->quick(['school' => 'Royal College']);
+        unset($edit['card_number']);
+        $this->putJson("/api/v1/students/{$id}", $edit)
             ->assertOk()
-            ->assertJsonPath('data.school', 'Royal College');
+            ->assertJsonPath('data.school', 'Royal College')
+            ->assertJsonPath('data.card_number', 'SA-1001');
+
+        $this->putJson("/api/v1/students/{$id}", $this->quick())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('card_number');
+    }
+
+    public function test_only_this_teachers_free_cards_are_accepted(): void
+    {
+        Sanctum::actingAs($this->teacher());
+
+        $this->postJson('/api/v1/students', $this->quick(['card_number' => 'XYZ-9']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.card_number.0', 'This is not one of your cards. Check the number or scan the card again.');
+
+        $this->postJson('/api/v1/students', $this->quick())->assertCreated();
+        $this->assertSame(1, IdCard::query()->withoutGlobalScope('tenant')->whereNotNull('student_id')->count());
+    }
+
+    public function test_replace_a_lost_card(): void
+    {
+        Sanctum::actingAs($this->teacher());
+        $id = $this->postJson('/api/v1/students', $this->quick())->json('data.id');
+
+        $this->postJson("/api/v1/students/{$id}/replace-card", ['card_number' => 'sa-1002'])
+            ->assertOk()
+            ->assertJsonPath('data.card_number', 'SA-1002');
+
+        // The new card finds the student, the lost one is disabled for good
+        $this->getJson('/api/v1/students/card/SA-1002')->assertOk()->assertJsonPath('data.id', $id);
+        $this->getJson('/api/v1/students/card/SA-1001')->assertNotFound();
+        $this->postJson('/api/v1/students', $this->quick(['card_number' => 'SA-1001']))
+            ->assertStatus(422)
+            ->assertJsonPath('errors.card_number.0', 'This card was replaced and cannot be used again.');
+
+        // A card given to someone else cannot be used
+        $other = $this->postJson('/api/v1/students', $this->quick(['card_number' => 'SA-1003', 'initial_name' => 'K. Silva']))->json('data.id');
+        $this->postJson("/api/v1/students/{$other}/replace-card", ['card_number' => 'SA-1002'])
+            ->assertStatus(422);
     }
 
     public function test_another_teachers_student_is_hidden(): void

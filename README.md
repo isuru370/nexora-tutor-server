@@ -72,6 +72,16 @@ The app sends a `client_uuid`, so a class saved offline and sent twice is made o
 
 `card_number` is unique per teacher. Photos are made small (max 480 px JPEG) and kept in `student_photos` in the database, never in server files.
 
+## Student ID cards (super admin, web only)
+
+1. Log in once with your number, then: `php artisan nexora:super-admin 0771234567`
+2. Open `/admin` → pick a tutor → set the **prefix** (e.g. SSM)
+3. **Make cards** (e.g. 200 → SSM0001 … SSM0200)
+4. **Card design**: upload the background, drag the QR code and the number
+5. **Download**: type a count (e.g. 25) → the next cards not printed yet, as PNG files (300 dpi) in a ZIP
+
+The PNGs and the ZIP are made in the browser; the design is kept in MySQL. A student can only get a free card made for their tutor. In the app, **Replace card** gives a new card and disables the lost one (`POST /api/v1/students/{id}/replace-card`).
+
 ## Web panel
 
 `http://localhost:8000` → log in with the SMS code → Classes → **New class** (everything on one page).

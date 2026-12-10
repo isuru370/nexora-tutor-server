@@ -44,8 +44,13 @@
                 <div class="grid flex-1 gap-4 sm:grid-cols-2">
                     <div>
                         <label class="block text-sm font-medium">ID card number</label>
-                        <input name="card_number" value="{{ old('card_number', $student->card_number) }}" placeholder="From the printed QR card"
-                               class="{{ $input }} font-mono uppercase">
+                        @if ($editing)
+                            {{-- The card changes only with "Replace card" in the app --}}
+                            <p class="mt-1.5 rounded-xl bg-navy-50 px-3.5 py-2.5 font-mono font-semibold">{{ $student->card_number }}</p>
+                        @else
+                            <input name="card_number" value="{{ old('card_number') }}" placeholder="From the printed QR card"
+                                   class="{{ $input }} font-mono uppercase">
+                        @endif
                         @error('card_number') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                     </div>
                     <div>

@@ -5,6 +5,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ?? 'Nexora Tutor' }}</title>
     <link rel="icon" href="{{ asset('images/nexora-logo.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -14,7 +15,7 @@
         <div class="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
             <a href="{{ route('classes.index') }}" class="flex items-center gap-3">
                 <img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="h-9 w-auto">
-                <span class="hidden font-semibold sm:inline">{{ auth()->user()->tenant->name ?? 'Nexora Tutor' }}</span>
+                <span class="hidden font-semibold sm:inline">{{ request()->routeIs('admin.*') ? 'Nexora Admin' : (auth()->user()->tenant->name ?? 'Nexora Tutor') }}</span>
             </a>
 
             <nav class="flex items-center gap-1 text-sm font-medium">
@@ -30,6 +31,14 @@
                        'bg-brand-50 text-brand-700' => request()->routeIs('students.*'),
                        'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('students.*'),
                    ])>Students</a>
+                @if (auth()->user()->isSuperAdmin())
+                    <a href="{{ route('admin.index') }}"
+                       @class([
+                           'rounded-lg px-3 py-2',
+                           'bg-navy-900 text-white' => request()->routeIs('admin.*'),
+                           'text-navy-500 hover:bg-navy-50' => ! request()->routeIs('admin.*'),
+                       ])>Admin</a>
+                @endif
             </nav>
 
             <div class="ml-auto flex items-center gap-3 text-sm">

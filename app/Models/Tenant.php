@@ -19,6 +19,8 @@ class Tenant extends Model
     protected $fillable = [
         'name',
         'subject',
+        'card_prefix',
+        'last_card_number',
         'plan',
         'trial_ends_at',
         'sms_balance',
@@ -33,12 +35,23 @@ class Tenant extends Model
             'settings' => 'array',
             'is_active' => 'boolean',
             'sms_balance' => 'integer',
+            'last_card_number' => 'integer',
         ];
     }
 
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
+    }
+
+    public function owner(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(User::class)->where('role', User::ROLE_OWNER)->oldestOfMany();
+    }
+
+    public function cardDesign(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(CardDesign::class);
     }
 
     /** Onboarding is done once the teacher has given a business name */

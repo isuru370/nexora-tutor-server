@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
+use App\Services\Cards\CardService;
 use App\Services\Students\StudentQuery;
 use App\Services\Students\StudentService;
 use App\Support\CardNumber;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   PUT  /api/v1/students/{id}                edit
  *   GET  /api/v1/students/{id}/photo          the photo (JPEG)
  *   GET  /api/v1/students/card/{number}       find by the printed card (QR scan)
+ *   POST /api/v1/students/{id}/replace-card   {card_number}: lost card -> new card
  */
 class StudentController extends Controller
 {
@@ -66,6 +68,16 @@ class StudentController extends Controller
             'Content-Type' => $photo->mime,
             'Cache-Control' => 'private, max-age=31536000',
         ]);
+    }
+
+    public function replaceCard(Request $request, int $student, CardService $cards): StudentResource
+    {
+        $request->validate(['card_number' => ['required', 'string', 'max:50']]);
+
+        $model = Student::query()->findOrFail($student);
+        $cards->replace($model, (string) CardNumber::normalize($request->input('card_number')));
+
+        return new StudentResource($model->fresh('grade'));
     }
 
     public function byCard(string $number): StudentResource

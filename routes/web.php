@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\OnboardingController;
@@ -42,4 +43,20 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
     });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Super admin (NexoraIT): tutors' ID cards
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [TutorCardController::class, 'index'])->name('index');
+    Route::get('tutors/{tenant}', [TutorCardController::class, 'show'])->name('tutors.show');
+    Route::put('tutors/{tenant}/prefix', [TutorCardController::class, 'prefix'])->name('tutors.prefix');
+    Route::post('tutors/{tenant}/design', [TutorCardController::class, 'design'])->name('tutors.design');
+    Route::post('tutors/{tenant}/cards', [TutorCardController::class, 'generate'])->name('tutors.cards');
+    Route::get('tutors/{tenant}/cards/download', [TutorCardController::class, 'download'])->name('tutors.cards.download');
+    Route::post('tutors/{tenant}/cards/printed', [TutorCardController::class, 'printed'])->name('tutors.cards.printed');
 });

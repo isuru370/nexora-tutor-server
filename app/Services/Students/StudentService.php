@@ -4,6 +4,7 @@ namespace App\Services\Students;
 
 use App\Models\Grade;
 use App\Models\Student;
+use App\Services\Cards\CardService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -16,8 +17,10 @@ class StudentService
         'email', 'nic', 'address', 'guardian_name', 'guardian_nic', 'note',
     ];
 
-    public function __construct(protected PhotoService $photos)
-    {
+    public function __construct(
+        protected PhotoService $photos,
+        protected CardService $cards,
+    ) {
     }
 
     /**
@@ -40,6 +43,7 @@ class StudentService
                 $this->details($data) + ['client_uuid' => $data['client_uuid'] ?? null]
             );
 
+            $this->cards->assign($student);
             $this->savePhoto($student, $photo);
 
             return $student;
@@ -48,6 +52,9 @@ class StudentService
 
     public function update(Student $student, array $data, UploadedFile|string|null $photo = null): Student
     {
+        // The card only changes through Replace card
+        unset($data['card_number']);
+
         return DB::transaction(function () use ($student, $data, $photo) {
             $student->update($this->details($data));
 
