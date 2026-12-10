@@ -75,7 +75,8 @@ class ClassTest extends TestCase
             ->assertJsonPath('data.categories.0.start_month', '2027-01')
             ->assertJsonPath('data.categories.0.start_time', '08:00')
             ->assertJsonPath('data.categories.0.fee_options.0.is_default', true)
-            ->assertJsonPath('data.categories.0.fee_options.1.amount', 1000.0)
+            // JSON may write 1000 or 1000.0 (PHP setting): compare the value
+            ->assertJsonPath('data.categories.0.fee_options.1.amount', fn ($amount) => (float) $amount === 1000.0)
             ->assertJsonPath('data.categories.1.hall', 'Hall A')
             ->assertJsonPath('data.categories.1.fee_options.1.name', 'With theory');
 
