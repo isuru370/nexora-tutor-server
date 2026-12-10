@@ -6,6 +6,9 @@
         "build": "vite build",
         "dev": "vite"
     },
+    "dependencies": {
+        "alpinejs": "^3.14.0"
+    },
     "devDependencies": {
         "@tailwindcss/vite": "^4.1.0",
         "laravel-vite-plugin": "^2.0.0",

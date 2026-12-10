@@ -5,11 +5,12 @@ namespace App\Http\Middleware;
 use App\Support\TenantContext;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Runs after auth:sanctum. Puts the user's tenant in TenantContext and
- * blocks disabled users / tenants.
+ * Runs after auth (API token or web session). Puts the user's tenant in
+ * TenantContext and blocks disabled users / tenants.
  */
 class ResolveTenant
 {
@@ -20,15 +21,10 @@ class ResolveTenant
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
+        $tenant = $user?->tenant;
 
-        if (! $user || ! $user->is_active) {
-            return response()->json(['message' => 'Your account is disabled.'], 403);
-        }
-
-        $tenant = $user->tenant;
-
-        if (! $tenant || ! $tenant->is_active) {
-            return response()->json(['message' => 'This account is disabled. Please contact Nexora.'], 403);
+        if (! $user || ! $user->is_active || ! $tenant || ! $tenant->is_active) {
+            return $this->blocked($request);
         }
 
         $this->context->set($tenant);
@@ -38,5 +34,19 @@ class ResolveTenant
         } finally {
             $this->context->forget();
         }
+    }
+
+    protected function blocked(Request $request): Response
+    {
+        $message = 'This account is disabled. Please contact Nexora.';
+
+        if ($request->expectsJson() || $request->is('api/*')) {
+            return response()->json(['message' => $message], 403);
+        }
+
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+
+        return redirect('/login')->withErrors(['mobile' => $message]);
     }
 }

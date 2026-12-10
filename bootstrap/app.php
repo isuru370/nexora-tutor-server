@@ -15,7 +15,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant' => \App\Http\Middleware\ResolveTenant::class,
+            'onboarded' => \App\Http\Middleware\EnsureOnboarded::class,
         ]);
+
+        // Logged-in teacher opening /login goes to the classes page
+        $middleware->redirectUsersTo('/classes');
 
         // The API answers 401 JSON, never a redirect to a login page.
         $middleware->redirectGuestsTo(

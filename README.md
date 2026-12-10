@@ -41,6 +41,23 @@ When `needs_onboarding` is `true`, the app shows the onboarding screen and calls
 
 **OTP rules:** the code is stored hashed, expires in 5 minutes and allows 5 tries. One number can ask for 3 codes per 10 minutes. A new code cancels the old one.
 
+## Classes API (v1)
+
+| Method | URL | Notes |
+|---|---|---|
+| GET | `/api/v1/classes` | My classes with categories and fee options |
+| POST | `/api/v1/classes` | The whole class in one request (see `StoreClassRequest`) |
+| GET | `/api/v1/classes/{id}` | |
+| DELETE | `/api/v1/classes/{id}` | Hide the class |
+
+A class has **categories** (Theory, Revision, Paper ...). Each category has its own day, time, start and end month, fee type (`monthly` or `weekly` = paid on each day the student comes), optional hall and **fee options** (Normal 2000, 50% discount 1000 ...). Saving makes one class day (`class_sessions`) for every week between the months.
+
+The app sends a `client_uuid`, so a class saved offline and sent twice is made only once.
+
+## Web panel
+
+`http://localhost:8000` → log in with the SMS code → Classes → **New class** (everything on one page).
+
 ## Where things are
 
 | Path | What |
@@ -49,4 +66,7 @@ When `needs_onboarding` is `true`, the app shows the onboarding screen and calls
 | `app/Http/Middleware/ResolveTenant.php` | Sets the tenant from the logged-in user |
 | `app/Services/Auth/OtpService.php` | Login codes |
 | `app/Services/Sms/SmsService.php` | ChatBiz / send.lk / log (ported from nexora-education-system) |
+| `app/Services/Classes/` | Create class, weekly class days (used by API and web) |
+| `app/Http/Requests/StoreClassRequest.php` | Class validation (API and web) |
+| `resources/views/` | Web panel (Blade + Tailwind CSS + Alpine.js) |
 | `resources/css/app.css` | Tailwind theme with the Nexora brand colours |

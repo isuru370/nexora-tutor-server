@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\ClassController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,6 +24,9 @@ Route::prefix('v1')->group(function () {
         Route::put('me', [AuthController::class, 'update']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
 
-        // Next: classes, attendance ...
+        Route::get('classes', [ClassController::class, 'index']);
+        Route::post('classes', [ClassController::class, 'store']);
+        Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class');
+        Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class');
     });
 });

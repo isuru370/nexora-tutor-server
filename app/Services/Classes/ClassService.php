@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Services\Classes;
+
+use App\Models\TutorClass;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Creates a whole class in one go (mobile app and web use the same code):
+ * class -> categories -> fee options -> weekly class days.
+ */
+class ClassService
+{
+    public function __construct(protected SessionGenerator $sessions)
+    {
+    }
+
+    /**
+     * @param  array  $data  validated by StoreClassRequest
+     */
+    public function create(array $data): TutorClass
+    {
+        // Sent again by the phone after a lost connection: return the first one
+        if (! empty($data['client_uuid'])) {
+            $existing = TutorClass::query()->where('client_uuid', $data['client_uuid'])->first();
+
+            if ($existing) {
+                return $existing;
+            }
+        }
+
+        return DB::transaction(function () use ($data) {
+            $class = TutorClass::create([
+                'client_uuid' => $data['client_uuid'] ?? null,
+                'name' => $data['name'],
+                'grade' => $data['grade'] ?? null,
+                'subject' => $data['subject'] ?? null,
+            ]);
+
+            foreach (array_values($data['categories']) as $i => $item) {
+                $category = $class->categories()->create([
+                    'name' => $item['name'],
+                    'fee_type' => $item['fee_type'],
+                    'day_of_week' => (int) $item['day_of_week'],
+                    'start_time' => $item['start_time'],
+                    'end_time' => $item['end_time'],
+                    'start_month' => $item['start_month'].'-01',
+                    'end_month' => $item['end_month'].'-01',
+                    'hall' => $item['hall'] ?? null,
+                    'sort_order' => $i,
+                ]);
+
+                $options = array_values($item['fee_options']);
+                $defaultIndex = collect($options)->search(fn ($o) => ! empty($o['is_default']));
+                $defaultIndex = $defaultIndex === false ? 0 : $defaultIndex;
+
+                foreach ($options as $j => $option) {
+                    $category->feeOptions()->create([
+                        'name' => $option['name'],
+                        'amount' => $option['amount'],
+                        'is_default' => $j === $defaultIndex,
+                        'sort_order' => $j,
+                    ]);
+                }
+
+                $this->sessions->generate($category);
+            }
+
+            return $class;
+        });
+    }
+
+    /** Hide the class (its history stays) */
+    public function archive(TutorClass $class): void
+    {
+        $class->update(['is_active' => false]);
+        $class->delete();
+    }
+}

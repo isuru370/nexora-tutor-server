@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Auth\LoginService;
 use App\Services\Auth\OtpService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
@@ -26,8 +26,10 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthController extends Controller
 {
-    public function __construct(protected OtpService $otp)
-    {
+    public function __construct(
+        protected OtpService $otp,
+        protected LoginService $login,
+    ) {
     }
 
     public function requestOtp(Request $request): JsonResponse
@@ -56,38 +58,7 @@ class AuthController extends Controller
 
         $this->otp->verify($mobile, $request->string('code')->toString());
 
-        [$user, $isNew] = DB::transaction(function () use ($mobile) {
-            $user = User::query()->where('mobile', $mobile)->lockForUpdate()->first();
-
-            if ($user) {
-                return [$user, false];
-            }
-
-            $tenant = Tenant::create([
-                'plan' => 'trial',
-                'trial_ends_at' => now()->addDays(Tenant::TRIAL_DAYS),
-            ]);
-
-            $user = User::create([
-                'tenant_id' => $tenant->id,
-                'mobile' => $mobile,
-                'role' => User::ROLE_OWNER,
-            ]);
-
-            return [$user, true];
-        });
-
-        // Fresh copy: a new row has no DB defaults (is_active ...) in memory
-        $user = $user->fresh('tenant');
-
-        if (! $user->is_active || ! $user->tenant?->is_active) {
-            return response()->json(['message' => 'This account is disabled. Please contact Nexora.'], 403);
-        }
-
-        $user->forceFill([
-            'mobile_verified_at' => $user->mobile_verified_at ?? now(),
-            'last_login_at' => now(),
-        ])->save();
+        [$user, $isNew] = $this->login->loginOrRegister($mobile);
 
         $token = $user->createToken($request->input('device_name') ?: 'mobile')->plainTextToken;
 
@@ -154,7 +125,7 @@ class AuthController extends Controller
         $tenant = $user->tenant;
 
         return [
-            'needs_onboarding' => ! filled($user->name) || ! $tenant->isOnboarded(),
+            'needs_onboarding' => LoginService::needsOnboarding($user),
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
