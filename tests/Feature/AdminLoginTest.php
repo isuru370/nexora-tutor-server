@@ -101,6 +101,34 @@ class AdminLoginTest extends TestCase
         $this->get('/classes')->assertDontSee('Please pay the fee.');
     }
 
+    public function test_admin_sees_tutor_counts_and_no_teaching_pages(): void
+    {
+        $tutor = $this->tutor();
+        $tutor->tenant->forceFill(['profile_completed_at' => now()->subDay(), 'profile_updated_at' => now()->subHours(2)])->save();
+
+        foreach (['SSM0001' => 'A. Perera', 'SSM0002' => 'B. Silva'] as $card => $name) {
+            \Illuminate\Support\Facades\DB::table('students')->insert([
+                'tenant_id' => $tutor->tenant_id, 'card_number' => $card, 'initial_name' => $name,
+                'gender' => 'male', 'guardian_mobile' => '94771111111', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->withSession([\App\Http\Middleware\EnsureSuperAdmin::SESSION_KEY => $admin->id]);
+
+        $this->get('/admin')->assertOk()
+            ->assertViewHas('totals', fn ($t) => $t['tutors'] === 1 && $t['students'] === 2)
+            ->assertSee('2 hours ago');
+
+        $this->get("/admin/tutors/{$tutor->tenant_id}")->assertOk()
+            ->assertViewHas('counts', ['classes' => 0, 'students' => 2])
+            ->assertSee('Profile updated');
+
+        // No classes / students for the admin
+        $this->get('/classes')->assertRedirect('/admin');
+        $this->get('/')->assertRedirect('/admin');
+    }
+
     private function admin(): User
     {
         $tenant = Tenant::create(['name' => 'NexoraIT']);

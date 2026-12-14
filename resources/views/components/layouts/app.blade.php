@@ -60,6 +60,8 @@
 
         {{-- Menu --}}
         <nav class="flex-1 space-y-1 overflow-y-auto px-3">
+            {{-- Nexora admin: only the admin menu --}}
+            @unless ($user->isSuperAdmin())
             <p class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Teaching</p>
             @foreach ($menu as [$route, $pattern, $label, $icon])
                 @php $active = request()->routeIs($pattern); @endphp
@@ -73,6 +75,7 @@
                     {{ $label }}
                 </a>
             @endforeach
+            @endunless
 
             <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Account</p>
             @php $active = request()->routeIs('profile.*'); @endphp

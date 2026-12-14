@@ -52,9 +52,14 @@ class ProfileService
                 // A new email has to be checked again
                 $user->email_verified_at = null;
             }
+            $userChanged = $user->isDirty();
             $user->save();
 
             if (! $user->isOwner()) {
+                if ($userChanged) {
+                    $this->touchProfile($user->tenant);
+                }
+
                 return;
             }
 
@@ -75,6 +80,9 @@ class ProfileService
             if (! $tenant->profile_completed_at) {
                 $tenant->profile_completed_at = now();
             }
+            if ($userChanged || $tenant->isDirty()) {
+                $tenant->profile_updated_at = now();
+            }
             $tenant->save();
 
             // Taught subjects / grades are ready in the class and student forms
@@ -90,11 +98,19 @@ class ProfileService
     public function savePhoto(User $user, UploadedFile|string $image): void
     {
         $this->saveImage(Image::USER_PHOTO, $user->id, $user->tenant_id, $image, self::PHOTO_SIDE, keepPng: false, field: 'photo');
+        $this->touchProfile($user->tenant);
+    }
+
+    /** Admin sees when the tutor last changed their profile */
+    private function touchProfile(?Tenant $tenant): void
+    {
+        $tenant?->forceFill(['profile_updated_at' => now()])->saveQuietly();
     }
 
     public function saveLogo(Tenant $tenant, UploadedFile|string $image): void
     {
         $this->saveImage(Image::LOGO, $tenant->id, $tenant->id, $image, self::LOGO_SIDE, keepPng: true, field: 'logo');
+        $this->touchProfile($tenant);
     }
 
     public function removeImage(string $kind, int $ownerId): void

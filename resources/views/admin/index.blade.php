@@ -1,6 +1,23 @@
 <x-layouts.app title="Admin · Nexora Tutor">
     <h1 class="text-2xl font-semibold">Tutors</h1>
-    <p class="mt-1 text-navy-500">Pick a tutor to set their card prefix, upload their card design, make and download ID cards.</p>
+    <p class="mt-1 text-navy-500">Every tutor using Nexora Tutor. Open one to approve, send a warning or make ID cards.</p>
+
+    {{-- Totals --}}
+    <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        @foreach ([
+            'Tutors' => $totals['tutors'],
+            'Approved' => $totals['approved'],
+            'To approve' => $totals['to_approve'],
+            'Classes' => $totals['classes'],
+            'Students' => $totals['students'],
+            'ID cards made' => $totals['cards'],
+        ] as $label => $value)
+            <div @class(['rounded-2xl bg-white px-4 py-3 ring-1', 'ring-amber-300' => $label === 'To approve' && $value > 0, 'ring-navy-100' => ! ($label === 'To approve' && $value > 0)])>
+                <div class="text-2xl font-semibold">{{ number_format($value) }}</div>
+                <div class="text-xs text-navy-500">{{ $label }}</div>
+            </div>
+        @endforeach
+    </div>
 
     <div class="mt-6 overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-100">
         <table class="w-full text-sm">
@@ -8,12 +25,11 @@
                 <tr>
                     <th class="px-5 py-3">Tutor</th>
                     <th class="px-5 py-3">Status</th>
-                    <th class="px-5 py-3">Mobile</th>
-                    <th class="px-5 py-3">Prefix</th>
+                    <th class="px-5 py-3 text-right">Classes</th>
                     <th class="px-5 py-3 text-right">Students</th>
-                    <th class="px-5 py-3 text-right">Cards</th>
-                    <th class="px-5 py-3 text-right">Not printed</th>
-                    <th class="px-5 py-3 text-right">Free</th>
+                    <th class="px-5 py-3 text-right">ID cards</th>
+                    <th class="px-5 py-3">Joined</th>
+                    <th class="px-5 py-3">Profile updated</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-navy-50">
@@ -24,7 +40,10 @@
                             <a href="{{ route('admin.tutors.show', $t->id) }}" class="font-medium text-navy-900 hover:text-brand-700">
                                 {{ $t->name ?? 'Not set up yet' }}
                             </a>
-                            <div class="text-xs text-navy-500">{{ $t->owner?->name }}</div>
+                            <div class="text-xs text-navy-500">
+                                {{ $t->owner?->name }}
+                                @if ($t->owner) · {{ \App\Support\Phone::display($t->owner->mobile) }} @endif
+                            </div>
                         </td>
                         <td class="px-5 py-3">
                             @php
@@ -41,15 +60,23 @@
                                 <span class="ml-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700" title="SMS sender name requested">SMS name</span>
                             @endif
                         </td>
-                        <td class="px-5 py-3 text-navy-500">{{ $t->owner ? \App\Support\Phone::display($t->owner->mobile) : '' }}</td>
-                        <td class="px-5 py-3 font-mono font-semibold">{{ $t->card_prefix ?? '—' }}</td>
+                        <td class="px-5 py-3 text-right">{{ $row['classes'] }}</td>
                         <td class="px-5 py-3 text-right">{{ $row['students'] }}</td>
-                        <td class="px-5 py-3 text-right">{{ $row['cards']['total'] }}</td>
-                        <td @class(['px-5 py-3 text-right', 'font-semibold text-amber-600' => $row['cards']['not_printed'] > 0])>{{ $row['cards']['not_printed'] }}</td>
-                        <td class="px-5 py-3 text-right">{{ $row['cards']['free'] }}</td>
+                        <td class="px-5 py-3 text-right">
+                            {{ $row['cards'] }}
+                            @if ($row['not_printed'] > 0)
+                                <div class="text-xs font-semibold text-amber-600">{{ $row['not_printed'] }} not printed</div>
+                            @endif
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-3 text-navy-500" title="{{ $t->created_at?->format('d M Y, h:i A') }}">
+                            {{ $t->created_at?->format('d M Y') }}
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-3 text-navy-500" title="{{ $row['updated_at']?->format('d M Y, h:i A') }}">
+                            {{ $row['updated_at']?->diffForHumans() ?? '—' }}
+                        </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-5 py-8 text-center text-navy-500">No tutors yet.</td></tr>
+                    <tr><td colspan="7" class="px-5 py-8 text-center text-navy-500">No tutors yet.</td></tr>
                 @endforelse
             </tbody>
         </table>

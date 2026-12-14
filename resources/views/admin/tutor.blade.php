@@ -13,6 +13,37 @@
         </p>
     </div>
 
+    {{-- Numbers + dates --}}
+    <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        @foreach ([
+            'Classes' => $counts['classes'],
+            'Students' => $counts['students'],
+            'ID cards made' => $stats['total'],
+            'ID cards given' => $stats['given'],
+        ] as $label => $value)
+            <div class="rounded-2xl bg-white px-4 py-3 ring-1 ring-navy-100">
+                <div class="text-2xl font-semibold">{{ number_format($value) }}</div>
+                <div class="text-xs text-navy-500">{{ $label }}</div>
+            </div>
+        @endforeach
+    </div>
+
+    <dl class="mt-3 grid gap-x-6 gap-y-1 rounded-2xl bg-white px-5 py-4 text-sm ring-1 ring-navy-100 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach ([
+            'Joined' => $tenant->created_at,
+            'Profile finished' => $tenant->profile_completed_at,
+            'Profile updated' => $updatedAt,
+            'Approved' => $tenant->approved_at,
+            'Last login' => $tenant->owner?->last_login_at,
+            'Trial ends' => $tenant->trial_ends_at,
+        ] as $label => $date)
+            <div>
+                <dt class="inline text-navy-500">{{ $label }}:</dt>
+                <dd class="inline">{{ $date ? $date->format($label === 'Trial ends' ? 'd M Y' : 'd M Y, h:i A') : '—' }}</dd>
+            </div>
+        @endforeach
+    </dl>
+
     {{-- Approval + profile --}}
     <section class="mt-6 grid gap-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6 lg:grid-cols-[auto_1fr_auto]">
         <div class="h-20 w-20 overflow-hidden rounded-2xl bg-navy-50 ring-1 ring-navy-100">

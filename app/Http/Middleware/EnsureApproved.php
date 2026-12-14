@@ -17,15 +17,15 @@ class EnsureApproved
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Nexora admin has no classes or students: the web goes to the admin panel
+        if ($request->user()->isSuperAdmin() && ! $request->is('api/*')) {
+            return redirect()->route('admin.index');
+        }
+
         $stage = TutorStage::of($request->user());
 
         if ($stage === TutorStage::READY) {
             return $next($request);
-        }
-
-        // A super admin who is not a tutor goes to the admin panel
-        if ($request->user()->isSuperAdmin() && ! $request->is('api/*')) {
-            return redirect()->route('admin.index');
         }
 
         if ($request->is('api/*') || $request->expectsJson()) {

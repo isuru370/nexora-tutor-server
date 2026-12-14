@@ -7,6 +7,7 @@ use App\Models\CardDesign;
 use App\Models\IdCard;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\TutorClass;
 use App\Services\Cards\CardService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,24 +35,63 @@ class TutorCardController extends Controller
 
     public function index(): View
     {
-        $tutors = Tenant::query()
+        $tenants = Tenant::query()
             // Nexora's own accounts are not tutors
             ->whereDoesntHave('users', fn ($q) => $q->where('is_super_admin', true))
             ->with('owner')
-            ->withCount([
-                'users',
-            ])
             // Waiting for approval first
             ->orderByRaw("CASE WHEN status = 'pending' AND profile_completed_at IS NOT NULL THEN 0 ELSE 1 END")
             ->orderByDesc('id')
-            ->get()
-            ->map(fn (Tenant $t) => [
-                'tenant' => $t,
-                'students' => Student::query()->withoutGlobalScope('tenant')->where('tenant_id', $t->id)->count(),
-                'cards' => $this->cards->stats($t),
-            ]);
+            ->get();
 
-        return view('admin.index', ['tutors' => $tutors]);
+        $ids = $tenants->pluck('id');
+        $classes = $this->countsBy(TutorClass::class, $ids);
+        $students = $this->countsBy(Student::class, $ids);
+        $cards = IdCard::query()->withoutGlobalScope('tenant')
+            ->whereIn('tenant_id', $ids)
+            ->groupBy('tenant_id')
+            ->selectRaw('tenant_id, COUNT(*) as total, SUM(CASE WHEN printed_at IS NULL THEN 1 ELSE 0 END) as not_printed')
+            ->get()
+            ->keyBy('tenant_id');
+
+        $tutors = $tenants->map(fn (Tenant $t) => [
+            'tenant' => $t,
+            'classes' => $classes[$t->id] ?? 0,
+            'students' => $students[$t->id] ?? 0,
+            'cards' => (int) ($cards[$t->id]->total ?? 0),
+            'not_printed' => (int) ($cards[$t->id]->not_printed ?? 0),
+            'updated_at' => self::lastUpdate($t),
+        ]);
+
+        return view('admin.index', [
+            'tutors' => $tutors,
+            'totals' => [
+                'tutors' => $tenants->count(),
+                'approved' => $tenants->where('status', 'approved')->count(),
+                'to_approve' => $tenants->filter(fn ($t) => $t->status === 'pending' && $t->profile_completed_at)->count(),
+                'classes' => array_sum($classes),
+                'students' => array_sum($students),
+                'cards' => (int) $cards->sum('total'),
+            ],
+        ]);
+    }
+
+    /** @return array<int, int> tenant_id => count */
+    private function countsBy(string $model, $ids): array
+    {
+        return $model::query()->withoutGlobalScope('tenant')
+            ->whereIn('tenant_id', $ids)
+            ->groupBy('tenant_id')
+            ->selectRaw('tenant_id, COUNT(*) as c')
+            ->pluck('c', 'tenant_id')
+            ->map(fn ($c) => (int) $c)
+            ->all();
+    }
+
+    /** Last time the tutor changed their own profile */
+    public static function lastUpdate(Tenant $tenant): ?\Illuminate\Support\Carbon
+    {
+        return $tenant->profile_updated_at ?? $tenant->profile_completed_at;
     }
 
     public function show(Tenant $tenant): View
@@ -63,6 +103,11 @@ class TutorCardController extends Controller
             'logo' => \App\Models\Image::for(\App\Models\Image::LOGO, $tenant->id),
             'notices' => \App\Models\TutorNotice::query()->where('tenant_id', $tenant->id)->latest('id')->limit(10)->get(),
             'stats' => $this->cards->stats($tenant),
+            'counts' => [
+                'classes' => TutorClass::query()->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->count(),
+                'students' => Student::query()->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->count(),
+            ],
+            'updatedAt' => self::lastUpdate($tenant),
             'design' => $this->designJson($design),
             'recent' => IdCard::query()->withoutGlobalScope('tenant')
                 ->where('tenant_id', $tenant->id)

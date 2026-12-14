@@ -15,7 +15,11 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', fn () => redirect()->route(auth()->check() ? 'classes.index' : 'login'));
+Route::get('/', fn () => redirect()->route(match (true) {
+    ! auth()->check() => 'login',
+    auth()->user()->isSuperAdmin() => 'admin.index',
+    default => 'classes.index',
+}));
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
