@@ -41,7 +41,7 @@ class WebPanelTest extends TestCase
         $this->post('/login', ['mobile' => '0771234567'])->assertRedirect('/login/verify');
         $this->get('/login/verify')->assertOk()->assertSee('077 123 4567');
 
-        $this->post('/login/verify', ['code' => $this->sms->lastCode()])->assertRedirect('/classes');
+        $this->post('/login/verify', ['code' => $this->sms->lastCode()])->assertRedirect('/dashboard');
 
         $this->assertAuthenticated();
         // New teacher: name first

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\AdmissionController;
 use App\Http\Controllers\Web\ClassController;
+use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\ReceiptController;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', fn () => redirect()->route(match (true) {
     ! auth()->check() => 'login',
     auth()->user()->isSuperAdmin() => 'admin.index',
-    default => 'classes.index',
+    default => 'dashboard',
 }));
 
 Route::middleware('guest')->group(function () {
@@ -53,6 +54,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('sms-sender', [SmsSenderController::class, 'start'])->name('sender.start');
         Route::get('sms-sender/pay', [SmsSenderController::class, 'pay'])->name('sender.pay');
         Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:receipt')->name('sender.receipt');
+
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');

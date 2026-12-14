@@ -122,7 +122,7 @@ class ProfileController extends Controller
         $stage = TutorStage::of($request->user());
 
         return match ($stage) {
-            TutorStage::READY => redirect()->route('classes.index'),
+            TutorStage::READY => redirect()->route('dashboard'),
             TutorStage::REGISTER => redirect()->route('register'),
             TutorStage::PROFILE => redirect()->route('profile.edit'),
             default => view('profile.waiting', ['stage' => $stage, 'tenant' => $request->user()->tenant]),

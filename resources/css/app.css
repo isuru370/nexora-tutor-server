@@ -23,3 +23,54 @@
 
 /* Alpine: hide until ready */
 [x-cloak] { display: none !important; }
+
+/* ---------- Premium look (shared by every page) ---------- */
+@theme {
+    --color-navy-950: #0b2236;
+    --color-brand-400: #3fd0e2;
+    --color-surface: #f4f7fa;
+}
+
+@utility sidebar {
+    background:
+        radial-gradient(120% 60% at 0% 0%, rgb(54 195 215 / 0.18), transparent 60%),
+        linear-gradient(180deg, #0b2236 0%, #13334c 100%);
+}
+
+@utility hero {
+    background:
+        radial-gradient(90% 120% at 100% 0%, rgb(54 195 215 / 0.35), transparent 55%),
+        linear-gradient(135deg, #0b2236 0%, #13334c 55%, #1d4f6e 100%);
+}
+
+@utility shadow-soft {
+    box-shadow: 0 1px 2px rgb(19 51 76 / 0.04), 0 8px 24px -8px rgb(19 51 76 / 0.12);
+}
+
+@layer components {
+    .nav-item {
+        @apply relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/65 transition hover:bg-white/[0.07] hover:text-white;
+    }
+    .nav-item-active {
+        @apply bg-white/[0.1] text-white ring-1 ring-white/10;
+    }
+    .nav-item-active::before {
+        content: '';
+        @apply absolute top-2 bottom-2 -left-3 w-1 rounded-r-full bg-brand-400;
+    }
+    .panel {
+        @apply rounded-3xl bg-white shadow-soft ring-1 ring-navy-100/70;
+    }
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/25 transition hover:brightness-105 active:scale-[0.98];
+    }
+    .btn-dark {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-700 active:scale-[0.98];
+    }
+    .btn-light {
+        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-navy-900 ring-1 ring-navy-100 transition hover:ring-brand-300 active:scale-[0.98];
+    }
+    .chip {
+        @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
+    }
+}

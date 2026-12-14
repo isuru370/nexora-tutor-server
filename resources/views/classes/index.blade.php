@@ -3,8 +3,6 @@
 @endphp
 
 <x-layouts.app title="Classes · Nexora Tutor">
-    @include('cards._stock')
-    @include('sender._dashboard_card')
 
     <div class="flex items-center justify-between gap-4">
         <div>

@@ -96,7 +96,7 @@ class LoginController extends Controller
             return redirect()->route('admin.verify');
         }
 
-        return redirect()->intended(route('classes.index'));
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse
