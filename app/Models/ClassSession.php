@@ -24,12 +24,52 @@ class ClassSession extends Model
         'hall',
         'status',
         'note',
+        'is_extra',
+        'cancelled_at',
     ];
 
     protected function casts(): array
     {
         return [
             'date' => 'date',
+            'is_extra' => 'boolean',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function tutorClass(): BelongsTo
+    {
+        return $this->belongsTo(TutorClass::class);
+    }
+
+    /** Today in Sri Lanka (Y-m-d). Days before it cannot be changed. */
+    public static function today(): string
+    {
+        return now(config('services.nexora.timezone', 'Asia/Colombo'))->toDateString();
+    }
+
+    /** Today or later: can be edited / cancelled */
+    public function isEditable(): bool
+    {
+        return $this->date->toDateString() >= self::today();
+    }
+
+    public function toApi(): array
+    {
+        return [
+            'id' => $this->id,
+            'class_id' => $this->tutor_class_id,
+            'class_name' => $this->tutorClass?->name,
+            'category_id' => $this->class_category_id,
+            'category_name' => $this->category?->name,
+            'date' => $this->date->toDateString(),
+            'start_time' => substr((string) $this->start_time, 0, 5),
+            'end_time' => substr((string) $this->end_time, 0, 5),
+            'hall' => $this->hall,
+            'status' => $this->status,
+            'note' => $this->note,
+            'is_extra' => $this->is_extra,
+            'editable' => $this->isEditable(),
         ];
     }
 

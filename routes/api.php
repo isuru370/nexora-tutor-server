@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CardReplaceController;
 use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ReceiptController;
+use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\ClassController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\ProfileController;
@@ -58,6 +59,13 @@ Route::prefix('v1')->group(function () {
 
             // Replace card: reason + fee (needs internet)
             Route::post('cards/replace', CardReplaceController::class);
+
+            // Schedule: class days (today and later can be changed)
+            Route::get('sessions', [SessionController::class, 'index']);
+            Route::post('sessions', [SessionController::class, 'store']);
+            Route::put('sessions/{session}', [SessionController::class, 'update'])->whereNumber('session');
+            Route::post('sessions/{session}/cancel', [SessionController::class, 'cancel'])->whereNumber('session');
+            Route::post('sessions/{session}/restore', [SessionController::class, 'restore'])->whereNumber('session');
 
             // Students in classes
             Route::post('enrollments', [EnrollmentController::class, 'store']);

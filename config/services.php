@@ -38,6 +38,8 @@ return [
         'admin_email' => env('NEXORA_ADMIN_EMAIL'),
         // Shown to tutors: "call Nexora" (e.g. when ID cards run low)
         'contact_phone' => env('NEXORA_CONTACT_PHONE', '0768971213'),
+        // "Today" for class days (past days cannot be changed)
+        'timezone' => env('NEXORA_TIMEZONE', 'Asia/Colombo'),
     ],
 
     /*
