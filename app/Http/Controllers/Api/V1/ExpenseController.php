@@ -32,6 +32,7 @@ class ExpenseController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate(Expense::rules());
+        Expense::checkWithinIncome($data['date'], (float) $data['amount']);
         $expense = Expense::create($data + ['payment_method' => $data['payment_method'] ?? 'cash', 'added_by' => $request->user()->id]);
 
         return response()->json(['data' => $expense->toApi()], 201);
@@ -40,7 +41,9 @@ class ExpenseController extends Controller
     public function update(Request $request, int $expense): JsonResponse
     {
         $model = Expense::query()->findOrFail($expense);
-        $model->update($request->validate(Expense::rules()));
+        $data = $request->validate(Expense::rules());
+        Expense::checkWithinIncome($data['date'], (float) $data['amount'], $model->id);
+        $model->update($data);
 
         return response()->json(['data' => $model->fresh()->toApi()]);
     }

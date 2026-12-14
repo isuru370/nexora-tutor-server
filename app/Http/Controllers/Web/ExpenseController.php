@@ -43,6 +43,10 @@ class ExpenseController extends Controller
             'category' => $category,
             'expenses' => $query->paginate(30)->withQueryString(),
             'total' => (float) $all->sum('amount'),
+            'income' => (float) \App\Models\Receipt::query()->whereNull('cancelled_at')
+                ->where('paid_at', '>=', \Carbon\CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', AdmissionReport::tz())->startOfDay()->utc())
+                ->where('paid_at', '<', \Carbon\CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', AdmissionReport::tz())->startOfDay()->addMonth()->utc())
+                ->sum('total'),
             'byCategory' => $all->groupBy('category')->map(fn ($list) => (float) $list->sum('amount'))->sortDesc(),
             'categories' => Expense::categoryNames(),
             'methods' => ClassFeeService::METHODS,
@@ -78,6 +82,13 @@ class ExpenseController extends Controller
     {
         try {
             $data = $request->validate(Expense::rules(), ['amount.min' => 'Enter the amount.']);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            session()->flash('_form', $request->input('_form', 'add'));
+            throw $e;
+        }
+
+        try {
+            Expense::checkWithinIncome($data['date'], (float) $data['amount'], $request->route('expense') ? (int) $request->route('expense') : null);
         } catch (\Illuminate\Validation\ValidationException $e) {
             session()->flash('_form', $request->input('_form', 'add'));
             throw $e;

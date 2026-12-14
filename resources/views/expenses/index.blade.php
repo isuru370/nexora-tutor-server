@@ -49,6 +49,8 @@
                 <div class="rounded-3xl bg-gradient-to-br from-red-600 to-red-800 p-5 text-white shadow-lg shadow-red-900/20">
                     <div class="text-xs font-medium text-white/70">Spent this month</div>
                     <div class="mt-1 text-3xl font-bold tracking-tight">{{ $rs($total) }}</div>
+                    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/20"><div class="h-full rounded-full bg-white" style="width: {{ $income > 0 ? min(100, round($total / $income * 100)) : 0 }}%"></div></div>
+                    <div class="mt-2 text-xs text-white/80">Income {{ $rs($income) }} · can still add <b>{{ $rs(max(0, $income - $total)) }}</b></div>
                     <a href="{{ route('reports.show', ['tab' => 'income', 'month' => $month]) }}" class="mt-2 inline-block text-xs font-semibold text-white/80 underline">See profit in Reports &rarr;</a>
                 </div>
                 <div class="panel p-5">

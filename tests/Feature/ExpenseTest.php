@@ -23,8 +23,8 @@ class ExpenseTest extends TestCase
         $teacher = User::create(['tenant_id' => $tenant->id, 'mobile' => '94771234567', 'name' => 'Saman'])->fresh();
         Sanctum::actingAs($teacher);
 
-        // Income: an admission of Rs. 500 on 20 Jan
-        $fee = $this->postJson('/api/v1/admissions', ['name' => 'Admission', 'amount' => 500])->json('data.id');
+        // Income: an admission of Rs. 5,000 on 20 Jan
+        $fee = $this->postJson('/api/v1/admissions', ['name' => 'Admission', 'amount' => 5000])->json('data.id');
         $student = DB::table('students')->insertGetId([
             'tenant_id' => $tenant->id, 'client_uuid' => (string) Str::uuid(), 'card_number' => 'ST001', 'initial_name' => 'A. Perera',
             'gender' => 'male', 'guardian_mobile' => '94771111111', 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
@@ -45,15 +45,21 @@ class ExpenseTest extends TestCase
         $id = DB::table('expenses')->where('category', 'Hall rent')->value('id');
         $this->put("/expenses/{$id}", ['date' => '2027-01-05', 'category' => 'Hall rent', 'amount' => 1000])->assertRedirect();
 
-        $this->get('/expenses?month=2027-01')->assertOk()->assertSee('Rs. 1,300.00')->assertSee('Hall rent')->assertSee('Printing &amp; tutes', false);
+        // Not more than the month's income (5,000 - 1,300 = 3,700 left)
+        $this->from('/expenses')->post('/expenses', ['date' => '2027-01-10', 'category' => 'Staff salary', 'amount' => 3800])
+            ->assertSessionHasErrors(['amount' => 'Expenses cannot be more than the income of January 2027. Income Rs. 5,000.00, already spent Rs. 1,300.00: you can add up to Rs. 3,700.00.']);
+        $this->put("/expenses/{$id}", ['date' => '2027-01-05', 'category' => 'Hall rent', 'amount' => 4800])->assertSessionHasErrors('amount');
+        $this->postJson('/api/v1/expenses', ['date' => '2027-02-01', 'category' => 'Hall rent', 'amount' => 1])->assertStatus(422); // no income in February yet
+
+        $this->get('/expenses?month=2027-01')->assertOk()->assertSee('Rs. 1,300.00')->assertSee('Rs. 3,700.00')->assertSee('Hall rent')->assertSee('Printing &amp; tutes', false);
         $this->get('/expenses?month=2027-01&format=xlsx')->assertOk();
 
-        // Reports: income 500 - expenses 1,300 = loss 800
+        // Reports: income 5,000 - expenses 1,300 = profit 3,700
         $this->get('/reports/income?month=2027-01')->assertOk()
-            ->assertSee('Expenses')->assertSee('Rs. 1,300.00')->assertSee('Loss')->assertSee('Rs. -800.00');
+            ->assertSee('Expenses')->assertSee('Rs. 1,300.00')->assertSee('Profit')->assertSee('Rs. 3,700.00');
         $this->get('/reports/daily-income?from=2027-01-01&to=2027-01-31')->assertOk()->assertSee('1,000.00')->assertSee('300.00');
 
         $this->delete("/expenses/{$id}")->assertRedirect();
-        $this->get('/reports/income?month=2027-01')->assertSee('Profit')->assertSee('Rs. 200.00');
+        $this->get('/reports/income?month=2027-01')->assertSee('Profit')->assertSee('Rs. 4,700.00');
     }
 }

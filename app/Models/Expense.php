@@ -32,6 +32,39 @@ class Expense extends Model
         ];
     }
 
+    /**
+     * A month's expenses cannot be more than that month's income
+     * (valid receipts). $ignoreId: the expense being changed.
+     */
+    public static function checkWithinIncome(string $date, float $amount, ?int $ignoreId = null): void
+    {
+        $tz = config('services.nexora.timezone', 'Asia/Colombo');
+        $month = \Carbon\CarbonImmutable::createFromFormat('Y-m-d', substr($date, 0, 10), $tz)->startOfMonth();
+        $next = $month->addMonth();
+
+        $income = (float) Receipt::query()
+            ->whereNull('cancelled_at')
+            ->where('paid_at', '>=', $month->utc())
+            ->where('paid_at', '<', $next->utc())
+            ->sum('total');
+
+        $spent = (float) self::query()
+            ->whereDate('date', '>=', $month->toDateString())
+            ->whereDate('date', '<', $next->toDateString())
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->sum('amount');
+
+        if ($spent + $amount > $income + 0.009) {
+            $left = max(0, $income - $spent);
+            $rs = fn ($v) => 'Rs. '.number_format($v, 2);
+
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'amount' => 'Expenses cannot be more than the income of '.$month->format('F Y').'. '
+                    .'Income '.$rs($income).', already spent '.$rs($spent).': you can add up to '.$rs($left).'.',
+            ]);
+        }
+    }
+
     /** The tutor's own names + the usual ones */
     public static function categoryNames(): array
     {
