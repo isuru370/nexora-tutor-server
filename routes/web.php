@@ -99,6 +99,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
         Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('receipts.show');
         Route::get('unpaid-admissions', [ReceiptController::class, 'unpaid'])->name('unpaid.index');
+        Route::get('unpaid-admissions/export', [ReceiptController::class, 'export'])->name('unpaid.export');
     });
 });
 

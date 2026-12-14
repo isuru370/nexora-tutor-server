@@ -325,7 +325,32 @@ class AdmissionTest extends TestCase
         $response->assertRedirect("/receipts/{$receipt->id}?next=unpaid");
         $this->get("/receipts/{$receipt->id}?next=unpaid")->assertSee(route('unpaid.index'));
 
-        $this->get('/unpaid-admissions')->assertSee('Everyone has paid');
+        $this->get('/unpaid-admissions')->assertSee('Everyone who joined this month has paid');
+
+        // Paid this month: list + total
+        $this->get('/unpaid-admissions?tab=paid')->assertOk()
+            ->assertSee('Admission total')->assertSee('Rs. 1,000.00')
+            ->assertSee($receipt->receipt_no)->assertSee('Student Register Admission');
+
+        // Another month: nothing
+        $this->get('/unpaid-admissions?tab=paid&month=2020-01')->assertSee('No admission paid this month');
+        // Every month
+        $this->get('/unpaid-admissions?tab=paid&month=all')->assertSee('All months')->assertSee('Rs. 1,000.00');
+
+        // Excel
+        $xlsx = $this->get('/unpaid-admissions/export?tab=paid&format=xlsx');
+        $xlsx->assertOk()->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $zip = new \ZipArchive;
+        $zip->open($xlsx->baseResponse->getFile()->getPathname());
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertStringContainsString($receipt->receipt_no, $sheet);
+        $this->assertStringContainsString('<v>1000</v>', $sheet);
+        $zip->close();
+
+        // PDF (print page)
+        $this->get('/unpaid-admissions/export?tab=paid&format=pdf')->assertOk()
+            ->assertSee('Admissions paid')->assertSee('Save as PDF')->assertSee('Rs. 1,000.00');
+        $this->get('/unpaid-admissions/export?tab=unpaid&format=pdf')->assertOk()->assertSee('Admissions not paid');
     }
 
     private function student(User $teacher, string $card = 'SSM001'): Student
