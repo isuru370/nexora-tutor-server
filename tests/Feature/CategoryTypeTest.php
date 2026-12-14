@@ -16,6 +16,8 @@ class CategoryTypeTest extends TestCase
     private function teacher(string $mobile = '94771234567'): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+        // Approved tutor with a finished profile
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
         // Same as a real sign-up (LoginService)
         CategoryType::makeDefaultsFor($tenant);
 
@@ -40,7 +42,8 @@ class CategoryTypeTest extends TestCase
             ->json('token');
 
         $this->assertSame(3, CategoryType::query()->withoutGlobalScope('tenant')->count());
-        $this->withToken($token)->getJson('/api/v1/category-types')->assertJsonCount(3, 'data');
+        // Not approved yet: classes, categories ... are closed
+        $this->withToken($token)->getJson('/api/v1/category-types')->assertForbidden()->assertJsonPath('stage', 'register');
     }
 
     public function test_add_and_remove_my_own_category(): void

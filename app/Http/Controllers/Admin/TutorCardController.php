@@ -39,6 +39,8 @@ class TutorCardController extends Controller
             ->withCount([
                 'users',
             ])
+            // Waiting for approval first
+            ->orderByRaw("CASE WHEN status = 'pending' AND profile_completed_at IS NOT NULL THEN 0 ELSE 1 END")
             ->orderByDesc('id')
             ->get()
             ->map(fn (Tenant $t) => [
@@ -56,6 +58,7 @@ class TutorCardController extends Controller
 
         return view('admin.tutor', [
             'tenant' => $tenant->load('owner'),
+            'logo' => \App\Models\Image::for(\App\Models\Image::LOGO, $tenant->id),
             'stats' => $this->cards->stats($tenant),
             'design' => $this->designJson($design),
             'recent' => IdCard::query()->withoutGlobalScope('tenant')

@@ -3,13 +3,11 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\Auth\LoginService;
 use App\Services\Auth\OtpService;
 use App\Support\Phone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,12 +15,12 @@ use Illuminate\Validation\ValidationException;
  *
  *   POST /api/v1/auth/otp/request   {mobile}
  *   POST /api/v1/auth/otp/verify    {mobile, code, device_name?}  -> token
- *   GET  /api/v1/me
- *   PUT  /api/v1/me                 {name, business_name, subject?}  (onboarding)
  *   POST /api/v1/auth/logout
  *
- * A number that has never logged in gets a new teacher account (tenant)
- * on its first successful verify; the app then shows the onboarding screen.
+ * A number that has never logged in gets a new teacher account (tenant,
+ * waiting for Nexora approval). The answer has "stage": the app then asks
+ * the name (register), the profile, or shows "waiting for approval".
+ * Profile endpoints: ProfileController.
  */
 class AuthController extends Controller
 {
@@ -65,37 +63,7 @@ class AuthController extends Controller
         return response()->json([
             'token' => $token,
             'is_new' => $isNew,
-        ] + $this->profile($user));
-    }
-
-    public function me(Request $request): JsonResponse
-    {
-        return response()->json($this->profile($request->user()->load('tenant')));
-    }
-
-    /** Onboarding / edit profile */
-    public function update(Request $request): JsonResponse
-    {
-        $user = $request->user();
-
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
-            'business_name' => [$user->isOwner() ? 'required' : 'prohibited', 'string', 'max:150'],
-            'subject' => ['nullable', 'string', 'max:100'],
-        ]);
-
-        DB::transaction(function () use ($user, $data) {
-            $user->update(['name' => $data['name']]);
-
-            if ($user->isOwner()) {
-                $user->tenant->update([
-                    'name' => $data['business_name'],
-                    'subject' => $data['subject'] ?? $user->tenant->subject,
-                ]);
-            }
-        });
-
-        return response()->json($this->profile($user->fresh('tenant')));
+        ] + ProfileController::profile($user));
     }
 
     public function logout(Request $request): JsonResponse
@@ -118,28 +86,5 @@ class AuthController extends Controller
         }
 
         return $mobile;
-    }
-
-    protected function profile(User $user): array
-    {
-        $tenant = $user->tenant;
-
-        return [
-            'needs_onboarding' => LoginService::needsOnboarding($user),
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'mobile' => $user->mobile,
-                'role' => $user->role,
-            ],
-            'tenant' => [
-                'id' => $tenant->id,
-                'name' => $tenant->name,
-                'subject' => $tenant->subject,
-                'plan' => $tenant->plan,
-                'trial_ends_at' => $tenant->trial_ends_at?->toDateString(),
-                'sms_balance' => $tenant->sms_balance,
-            ],
-        ];
     }
 }

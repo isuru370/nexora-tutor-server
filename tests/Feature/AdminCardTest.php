@@ -23,6 +23,8 @@ class AdminCardTest extends TestCase
     private function user(string $mobile, bool $admin = false): User
     {
         $tenant = Tenant::create(['name' => $admin ? 'NexoraIT' : 'Saman Sir Maths']);
+        // Approved tutor with a finished profile
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
         $user = User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'User']);
         $user->forceFill(['is_super_admin' => $admin])->save();
 

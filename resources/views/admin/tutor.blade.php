@@ -13,6 +13,56 @@
         </p>
     </div>
 
+    {{-- Approval + profile --}}
+    <section class="mt-6 grid gap-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6 lg:grid-cols-[auto_1fr_auto]">
+        <div class="h-20 w-20 overflow-hidden rounded-2xl bg-navy-50 ring-1 ring-navy-100">
+            @if ($logo)
+                <img src="{{ route('admin.tutors.logo', $tenant->id) }}?v={{ $logo->version() }}" alt="" class="h-full w-full object-contain p-1">
+            @endif
+        </div>
+        <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+            <div><dt class="inline text-navy-500">Email:</dt> <dd class="inline">{{ $tenant->owner?->email ?? '—' }} @if ($tenant->owner?->email_verified_at) <span class="text-emerald-600">✓</span> @endif</dd></div>
+            <div><dt class="inline text-navy-500">WhatsApp:</dt> <dd class="inline">{{ $tenant->owner?->whatsapp ? \App\Support\Phone::display($tenant->owner->whatsapp) : '—' }}</dd></div>
+            <div><dt class="inline text-navy-500">Town:</dt> <dd class="inline">{{ $tenant->town ?? '—' }}</dd></div>
+            <div><dt class="inline text-navy-500">Address:</dt> <dd class="inline">{{ $tenant->address ?? '—' }}</dd></div>
+            <div><dt class="inline text-navy-500">Subjects:</dt> <dd class="inline">{{ implode(', ', $tenant->profile_subjects ?? []) ?: '—' }}</dd></div>
+            <div><dt class="inline text-navy-500">Grades:</dt> <dd class="inline">{{ implode(', ', $tenant->profile_grades ?? []) ?: '—' }}</dd></div>
+            <div><dt class="inline text-navy-500">Status:</dt> <dd class="inline font-semibold">{{ ucfirst($tenant->status) }}</dd> @if (! $tenant->profile_completed_at) <span class="text-navy-500">(profile not finished)</span> @endif</div>
+            @if ($tenant->status_note)<div><dt class="inline text-navy-500">Note:</dt> <dd class="inline">{{ $tenant->status_note }}</dd></div>@endif
+        </dl>
+        <form method="POST" action="{{ route('admin.tutors.status', $tenant->id) }}" class="flex flex-col gap-2" x-data="{ note: '' }">
+            @csrf
+            <input name="note" x-model="note" placeholder="Note (why, if not approving)" class="rounded-xl px-3 py-2 text-sm ring-1 ring-navy-100">
+            <div class="flex gap-2">
+                @if ($tenant->status !== 'approved')
+                    <button name="status" value="approved" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Approve</button>
+                @endif
+                @if ($tenant->status === 'pending')
+                    <button name="status" value="rejected" class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Reject</button>
+                @endif
+                @if ($tenant->status === 'approved')
+                    <button name="status" value="suspended" onclick="return confirm('Suspend this tutor? They cannot use the app until approved again.')"
+                            class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Suspend</button>
+                @endif
+            </div>
+        </form>
+    </section>
+
+    @if ($tenant->sms_sender_name)
+        <section class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white px-5 py-4 ring-1 ring-navy-100">
+            <span class="text-sm text-navy-500">SMS sender name:</span>
+            <span class="font-mono font-semibold">{{ $tenant->sms_sender_name }}</span>
+            <span class="rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold">{{ ucfirst($tenant->sms_sender_status) }}</span>
+            @if ($tenant->sms_sender_status === 'requested')
+                <form method="POST" action="{{ route('admin.tutors.sender', $tenant->id) }}" class="ml-auto flex gap-2">
+                    @csrf
+                    <button name="status" value="approved" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Paid + approved by provider</button>
+                    <button name="status" value="rejected" class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Reject</button>
+                </form>
+            @endif
+        </section>
+    @endif
+
     @if ($errors->any())
         <div class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $errors->first() }}</div>
     @endif

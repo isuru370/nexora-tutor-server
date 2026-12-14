@@ -21,6 +21,8 @@ class ClassTest extends TestCase
     private function teacher(string $mobile = '94771234567'): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+        // Approved tutor with a finished profile
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
 
         // fresh(): load DB defaults such as is_active
         return User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'Saman'])->fresh();

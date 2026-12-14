@@ -1,0 +1,199 @@
+<?php
+
+namespace App\Services\Profile;
+
+use App\Models\Grade;
+use App\Models\Image;
+use App\Models\Subject;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\ImageResizer;
+use App\Support\PlatformSettings;
+use App\Support\TutorStage;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The tutor's own profile (app and web use the same code).
+ *
+ *   register()      first login: the name
+ *   update()        profile form; the first full save sends it to Nexora for approval
+ *   savePhoto()     profile photo   } small images in MySQL (images table)
+ *   saveLogo()      class logo      }
+ *   requestSender() SMS sender name (Nexora approves after payment)
+ */
+class ProfileService
+{
+    public const PHOTO_SIDE = 480;
+    public const LOGO_SIDE = 600;
+
+    public function register(User $user, string $name): void
+    {
+        $user->update(['name' => trim($name)]);
+    }
+
+    /**
+     * @param  array  $data  validated: name, business_name, email, whatsapp, address, town, subjects[], grades[]
+     */
+    public function update(User $user, array $data): void
+    {
+        DB::transaction(function () use ($user, $data) {
+            $email = isset($data['email']) ? strtolower(trim($data['email'])) : null;
+            $emailChanged = $email !== $user->email;
+
+            $user->fill([
+                'name' => trim($data['name']),
+                'email' => $email,
+                'whatsapp' => $data['whatsapp'] ?? null,
+            ]);
+            if ($emailChanged) {
+                // A new email has to be checked again
+                $user->email_verified_at = null;
+            }
+            $user->save();
+
+            if (! $user->isOwner()) {
+                return;
+            }
+
+            $subjects = $this->names($data['subjects'] ?? []);
+            $grades = $this->names($data['grades'] ?? []);
+
+            $tenant = $user->tenant;
+            $tenant->fill([
+                'name' => trim($data['business_name']),
+                'address' => $data['address'] ?? null,
+                'town' => $data['town'] ?? null,
+                'profile_subjects' => $subjects,
+                'profile_grades' => $grades,
+                'subject' => $subjects[0] ?? null,
+            ]);
+
+            // First full profile: now Nexora can approve it
+            if (! $tenant->profile_completed_at) {
+                $tenant->profile_completed_at = now();
+            }
+            $tenant->save();
+
+            // Taught subjects / grades are ready in the class and student forms
+            foreach ($subjects as $name) {
+                Subject::query()->firstOrCreate(['name' => $name]);
+            }
+            foreach ($grades as $i => $name) {
+                Grade::query()->firstOrCreate(['name' => $name], ['sort_order' => $i]);
+            }
+        });
+    }
+
+    public function savePhoto(User $user, UploadedFile|string $image): void
+    {
+        $this->saveImage(Image::USER_PHOTO, $user->id, $user->tenant_id, $image, self::PHOTO_SIDE, keepPng: false, field: 'photo');
+    }
+
+    public function saveLogo(Tenant $tenant, UploadedFile|string $image): void
+    {
+        $this->saveImage(Image::LOGO, $tenant->id, $tenant->id, $image, self::LOGO_SIDE, keepPng: true, field: 'logo');
+    }
+
+    public function removeImage(string $kind, int $ownerId): void
+    {
+        Image::query()->where('kind', $kind)->where('owner_id', $ownerId)->delete();
+    }
+
+    /** SMS sender name, e.g. SamanMaths (Sri Lanka: up to 11 letters / numbers) */
+    public function requestSender(Tenant $tenant, string $name): void
+    {
+        $name = trim($name);
+
+        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9 ]{1,10}$/', $name) || ! preg_match('/[A-Za-z]/', $name)) {
+            throw ValidationException::withMessages([
+                'sender_name' => 'Use 2 to 11 English letters or numbers (e.g. SamanMaths).',
+            ]);
+        }
+
+        if ($tenant->sms_sender_status === Tenant::SENDER_APPROVED && $tenant->sms_sender_name === $name) {
+            throw ValidationException::withMessages(['sender_name' => 'This sender name is already active.']);
+        }
+
+        $tenant->forceFill([
+            'sms_sender_name' => $name,
+            'sms_sender_status' => Tenant::SENDER_REQUESTED,
+            'sms_sender_requested_at' => now(),
+        ])->save();
+    }
+
+    /** What the app / web shows for the logged-in tutor */
+    public static function payload(User $user, string $photoUrl, string $logoUrl): array
+    {
+        $tenant = $user->tenant;
+        $stage = TutorStage::of($user);
+        $photo = Image::for(Image::USER_PHOTO, $user->id);
+        $logo = Image::for(Image::LOGO, $tenant->id);
+
+        return [
+            'stage' => $stage,
+            'stage_message' => TutorStage::message($stage),
+            // Older app versions
+            'needs_onboarding' => in_array($stage, [TutorStage::REGISTER, TutorStage::PROFILE], true),
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'mobile' => $user->mobile,
+                'role' => $user->role,
+                'email' => $user->email,
+                'email_verified' => $user->email_verified_at !== null,
+                'whatsapp' => $user->whatsapp,
+                'photo_url' => $photo ? $photoUrl.'?v='.$photo->version() : null,
+            ],
+            'tenant' => [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+                'subject' => $tenant->subject,
+                'subjects' => $tenant->profile_subjects ?? [],
+                'grades' => $tenant->profile_grades ?? [],
+                'address' => $tenant->address,
+                'town' => $tenant->town,
+                'status' => $tenant->status,
+                'status_note' => $tenant->status_note,
+                'plan' => $tenant->plan,
+                'trial_ends_at' => $tenant->trial_ends_at?->toDateString(),
+                'sms_balance' => $tenant->sms_balance,
+                'logo_url' => $logo ? $logoUrl.'?v='.$logo->version() : null,
+                'sms_sender' => [
+                    'name' => $tenant->sms_sender_name,
+                    'status' => $tenant->sms_sender_status,
+                ],
+            ],
+            'sms_pricing' => PlatformSettings::smsPricing(),
+        ];
+    }
+
+    /** @return array<int, string> trimmed, no blanks, no repeats */
+    private function names(array $values): array
+    {
+        $out = [];
+        foreach ($values as $value) {
+            $value = trim((string) $value);
+            if ($value !== '' && ! in_array(mb_strtolower($value), array_map('mb_strtolower', $out), true)) {
+                $out[] = $value;
+            }
+        }
+
+        return array_slice($out, 0, 20);
+    }
+
+    private function saveImage(string $kind, int $ownerId, int $tenantId, UploadedFile|string $image, int $side, bool $keepPng, string $field): void
+    {
+        $bytes = $image instanceof UploadedFile
+            ? (string) file_get_contents($image->getRealPath())
+            : ImageResizer::fromBase64($image, $field);
+
+        [$bytes, $mime] = ImageResizer::shrink($bytes, $side, $keepPng, $field);
+
+        $row = Image::query()->firstOrNew(['kind' => $kind, 'owner_id' => $ownerId]);
+        $row->fill(['tenant_id' => $tenantId, 'mime' => $mime, 'size' => strlen($bytes), 'data' => base64_encode($bytes)]);
+        $row->updated_at = now();
+        $row->save();
+    }
+}

@@ -42,6 +42,18 @@ When `needs_onboarding` is `true`, the app shows the onboarding screen and calls
 
 **OTP rules:** the code is stored hashed, expires in 5 minutes and allows 5 tries. One number can ask for 3 codes per 10 minutes. A new code cancels the old one.
 
+## Sign-up and approval
+
+1. Phone number + SMS code (`/api/v1/auth/otp/*`). A new number gets a new account (status **pending**).
+2. **Register**: the name (`POST /api/v1/me/register`).
+3. **Profile**: full name, class name, email, WhatsApp, address, town, subjects, grades, photo, logo (`PUT /api/v1/me`, `POST /api/v1/me/photo`, `POST /api/v1/me/logo`).
+4. **Nexora approves** on the web (`/admin` → tutor → Approve). Until then classes, students ... answer 403 with `"stage"`.
+5. **Email**: 6-digit code (`POST /api/v1/me/email/send-code`, `/verify`). The app works before it is verified.
+6. **SMS sender name**: `POST /api/v1/me/sms-sender`; prices from `/admin/settings` are in `GET /api/v1/me` (`sms_pricing`).
+
+`GET /api/v1/me` returns `stage`: `register`, `profile`, `pending`, `rejected`, `suspended` or `ready`.
+Photos and logos are in the `images` table (MySQL).
+
 ## Classes API (v1)
 
 | Method | URL | Notes |

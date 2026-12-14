@@ -53,7 +53,7 @@ class OtpLoginTest extends TestCase
         $this->verify($this->sms->lastCode())
             ->assertOk()
             ->assertJsonStructure(['token', 'user' => ['id', 'mobile'], 'tenant' => ['id', 'plan']])
-            ->assertJson(['is_new' => true, 'needs_onboarding' => true, 'tenant' => ['plan' => 'trial']]);
+            ->assertJson(['is_new' => true, 'stage' => 'register', 'needs_onboarding' => true, 'tenant' => ['plan' => 'trial', 'status' => 'pending']]);
 
         $this->assertSame(1, Tenant::count());
         $user = User::firstOrFail();
@@ -141,24 +141,6 @@ class OtpLoginTest extends TestCase
 
         $this->requestCode()->assertStatus(503);
         $this->assertSame(0, OtpCode::count());
-    }
-
-    public function test_onboarding_sets_the_teacher_and_business_name(): void
-    {
-        $this->requestCode();
-        $token = $this->verify($this->sms->lastCode())->json('token');
-
-        $this->withToken($token)->putJson('/api/v1/me', [
-            'name' => 'Saman Perera',
-            'business_name' => 'Saman Sir Maths',
-            'subject' => 'Mathematics',
-        ])->assertOk()->assertJson([
-            'needs_onboarding' => false,
-            'user' => ['name' => 'Saman Perera'],
-            'tenant' => ['name' => 'Saman Sir Maths', 'subject' => 'Mathematics'],
-        ]);
-
-        $this->withToken($token)->getJson('/api/v1/me')->assertOk()->assertJson(['needs_onboarding' => false]);
     }
 
     public function test_me_needs_a_token(): void

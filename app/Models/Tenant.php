@@ -16,9 +16,25 @@ class Tenant extends Model
 
     public const TRIAL_DAYS = 30;
 
+    // Nexora approval
+    public const PENDING = 'pending';
+    public const APPROVED = 'approved';
+    public const REJECTED = 'rejected';
+    public const SUSPENDED = 'suspended';
+
+    // SMS sender name request
+    public const SENDER_NONE = 'none';
+    public const SENDER_REQUESTED = 'requested';
+    public const SENDER_APPROVED = 'approved';
+    public const SENDER_REJECTED = 'rejected';
+
     protected $fillable = [
         'name',
         'subject',
+        'address',
+        'town',
+        'profile_subjects',
+        'profile_grades',
         'card_prefix',
         'last_card_number',
         'plan',
@@ -36,6 +52,11 @@ class Tenant extends Model
             'is_active' => 'boolean',
             'sms_balance' => 'integer',
             'last_card_number' => 'integer',
+            'profile_subjects' => 'array',
+            'profile_grades' => 'array',
+            'profile_completed_at' => 'datetime',
+            'approved_at' => 'datetime',
+            'sms_sender_requested_at' => 'datetime',
         ];
     }
 
@@ -52,6 +73,11 @@ class Tenant extends Model
     public function cardDesign(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(CardDesign::class);
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === self::APPROVED;
     }
 
     /** Onboarding is done once the teacher has given a business name */

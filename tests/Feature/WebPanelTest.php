@@ -23,6 +23,9 @@ class WebPanelTest extends TestCase
     private function teacher(bool $onboarded = true): User
     {
         $tenant = Tenant::create(['name' => $onboarded ? 'Saman Sir Maths' : null]);
+        if ($onboarded) {
+            $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
+        }
 
         return User::create([
             'tenant_id' => $tenant->id,
@@ -41,8 +44,8 @@ class WebPanelTest extends TestCase
         $this->post('/login/verify', ['code' => $this->sms->lastCode()])->assertRedirect('/classes');
 
         $this->assertAuthenticated();
-        // New teacher: onboarding first
-        $this->get('/classes')->assertRedirect('/onboarding');
+        // New teacher: name first
+        $this->get('/classes')->assertRedirect('/register');
     }
 
     public function test_a_wrong_code_shows_an_error(): void
@@ -54,16 +57,24 @@ class WebPanelTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_onboarding_then_classes(): void
+    public function test_register_profile_then_wait_for_nexora(): void
     {
         $this->actingAs($this->teacher(onboarded: false));
 
-        $this->put('/onboarding', [
+        $this->put('/register', ['name' => 'Saman Perera'])->assertRedirect('/profile');
+        $this->get('/classes')->assertRedirect('/profile');
+
+        $this->put('/profile', [
             'name' => 'Saman Perera',
             'business_name' => 'Saman Sir Maths',
-        ])->assertRedirect('/classes');
+            'email' => 'saman@example.com',
+            'town' => 'Gampaha',
+            'subjects' => ['Maths', 'Science'],
+            'grades' => ['10', '11'],
+        ])->assertRedirect('/waiting');
 
-        $this->get('/classes')->assertOk()->assertSee('No classes yet');
+        $this->get('/waiting')->assertOk()->assertSee('Thank you');
+        $this->get('/classes')->assertRedirect('/waiting');
     }
 
     public function test_create_a_class_from_the_web_form(): void

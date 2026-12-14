@@ -10,8 +10,10 @@
         ['students.index', 'students.*', 'Students', 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 20a8 8 0 0 1 16 0'],
     ];
     $admin = [
-        ['admin.index', 'admin.*', 'Tutors & ID cards', 'M3 7h18v12H3zM7 11h4M7 15h7M16 11h2'],
+        ['admin.index', ['admin.index', 'admin.tutors.*'], 'Tutors & ID cards', 'M3 7h18v12H3zM7 11h4M7 15h7M16 11h2'],
+        ['admin.settings', 'admin.settings*', 'SMS prices', 'M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
     ];
+    $photo = \App\Models\Image::for(\App\Models\Image::USER_PHOTO, $user->id);
 @endphp
 
 <!DOCTYPE html>
@@ -72,10 +74,25 @@
                 </a>
             @endforeach
 
+            <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Account</p>
+            @php $active = request()->routeIs('profile.*'); @endphp
+            <a href="{{ route('profile.edit') }}"
+               @class([
+                   'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                   'bg-brand-500 text-white shadow-lg shadow-brand-500/20' => $active,
+                   'text-white/70 hover:bg-white/10 hover:text-white' => ! $active,
+               ])>
+                <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>
+                My profile
+                @if ($user->email && ! $user->email_verified_at)
+                    <span class="ml-auto h-2 w-2 rounded-full bg-amber-400" title="Email not verified"></span>
+                @endif
+            </a>
+
             @if ($user->isSuperAdmin())
                 <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Nexora admin</p>
                 @foreach ($admin as [$route, $pattern, $label, $icon])
-                    @php $active = request()->routeIs($pattern); @endphp
+                    @php $active = request()->routeIs(...(array) $pattern); @endphp
                     <a href="{{ route($route) }}"
                        @class([
                            'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
@@ -99,9 +116,13 @@
 
         {{-- Teacher + log out --}}
         <div class="flex items-center gap-3 border-t border-white/10 px-5 py-4">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500 font-semibold">
-                {{ strtoupper(mb_substr($user->name ?? 'T', 0, 1)) }}
-            </span>
+            @if ($photo)
+                <img src="{{ route('profile.photo') }}?v={{ $photo->version() }}" alt="" class="h-9 w-9 shrink-0 rounded-full object-cover">
+            @else
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500 font-semibold">
+                    {{ strtoupper(mb_substr($user->name ?? 'T', 0, 1)) }}
+                </span>
+            @endif
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium">{{ $user->name }}</p>
                 <p class="truncate text-xs text-white/60">{{ \App\Support\Phone::display($user->mobile) }}</p>

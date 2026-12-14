@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ClassController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\StudentController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,27 +21,41 @@ Route::prefix('v1')->group(function () {
         Route::post('verify', [AuthController::class, 'verifyOtp']);
     });
 
-    // Logged in + tenant resolved
+    // Logged in (also before Nexora approves: profile, email, waiting)
     Route::middleware(['auth:sanctum', 'tenant', 'throttle:120,1'])->group(function () {
-        Route::get('me', [AuthController::class, 'me']);
-        Route::put('me', [AuthController::class, 'update']);
         Route::post('auth/logout', [AuthController::class, 'logout']);
 
-        Route::get('category-types', [CategoryTypeController::class, 'index']);
-        Route::post('category-types', [CategoryTypeController::class, 'store']);
-        Route::delete('category-types/{categoryType}', [CategoryTypeController::class, 'destroy'])->whereNumber('categoryType');
+        Route::get('me', [ProfileController::class, 'show']);
+        Route::put('me', [ProfileController::class, 'update']);
+        Route::post('me/register', [ProfileController::class, 'register']);
+        Route::get('me/photo', [ProfileController::class, 'photo']);
+        Route::post('me/photo', [ProfileController::class, 'savePhoto']);
+        Route::delete('me/photo', [ProfileController::class, 'deletePhoto']);
+        Route::get('me/logo', [ProfileController::class, 'logo']);
+        Route::post('me/logo', [ProfileController::class, 'saveLogo']);
+        Route::delete('me/logo', [ProfileController::class, 'deleteLogo']);
+        Route::post('me/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1');
+        Route::post('me/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1');
+        Route::post('me/sms-sender', [ProfileController::class, 'requestSender']);
 
-        Route::get('classes', [ClassController::class, 'index']);
-        Route::post('classes', [ClassController::class, 'store']);
-        Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class');
-        Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class');
+        // Approved tutors only (403 with "stage" otherwise)
+        Route::middleware('approved')->group(function () {
+            Route::get('category-types', [CategoryTypeController::class, 'index']);
+            Route::post('category-types', [CategoryTypeController::class, 'store']);
+            Route::delete('category-types/{categoryType}', [CategoryTypeController::class, 'destroy'])->whereNumber('categoryType');
 
-        Route::get('students', [StudentController::class, 'index']);
-        Route::post('students', [StudentController::class, 'store']);
-        Route::get('students/card/{number}', [StudentController::class, 'byCard']);
-        Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student');
-        Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student');
-        Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student');
-        Route::post('students/{student}/replace-card', [StudentController::class, 'replaceCard'])->whereNumber('student');
+            Route::get('classes', [ClassController::class, 'index']);
+            Route::post('classes', [ClassController::class, 'store']);
+            Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class');
+            Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class');
+
+            Route::get('students', [StudentController::class, 'index']);
+            Route::post('students', [StudentController::class, 'store']);
+            Route::get('students/card/{number}', [StudentController::class, 'byCard']);
+            Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student');
+            Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student');
+            Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student');
+            Route::post('students/{student}/replace-card', [StudentController::class, 'replaceCard'])->whereNumber('student');
+        });
     });
 });

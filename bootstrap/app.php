@@ -15,7 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant' => \App\Http\Middleware\ResolveTenant::class,
-            'onboarded' => \App\Http\Middleware\EnsureOnboarded::class,
+            'approved' => \App\Http\Middleware\EnsureApproved::class,
             'super.admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
         ]);
 

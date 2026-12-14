@@ -58,10 +58,4 @@ class LoginService
 
         return [$user, $isNew];
     }
-
-    /** Teacher name / business name still missing */
-    public static function needsOnboarding(User $user): bool
-    {
-        return ! filled($user->name) || ! $user->tenant->isOnboarded();
-    }
 }

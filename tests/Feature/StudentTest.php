@@ -20,6 +20,8 @@ class StudentTest extends TestCase
     private function teacher(string $mobile = '94771234567'): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+        // Approved tutor with a finished profile
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
 
         // Cards the super admin made for this teacher
         foreach (['SA-1001', 'SA-1002', 'SA-1003'] as $i => $number) {

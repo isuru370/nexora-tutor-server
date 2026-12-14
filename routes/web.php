@@ -1,9 +1,10 @@
 <?php
 
 use App\Http\Controllers\Admin\TutorCardController;
+use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\LoginController;
-use App\Http\Controllers\Web\OnboardingController;
+use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\StudentController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,10 +26,19 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('logout', [LoginController::class, 'logout'])->name('logout');
 
-    Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding');
-    Route::put('onboarding', [OnboardingController::class, 'update']);
+    // Sign-up and profile (also before Nexora approves)
+    Route::get('register', [ProfileController::class, 'showRegister'])->name('register');
+    Route::put('register', [ProfileController::class, 'register']);
+    Route::get('profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
+    Route::get('profile/logo', [ProfileController::class, 'logo'])->name('profile.logo');
+    Route::post('profile/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1')->name('profile.email.send');
+    Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1')->name('profile.email.verify');
+    Route::post('profile/sms-sender', [ProfileController::class, 'requestSender'])->name('profile.sender');
+    Route::get('waiting', [ProfileController::class, 'waiting'])->name('waiting');
 
-    Route::middleware('onboarded')->group(function () {
+    Route::middleware('approved')->group(function () {
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
         Route::post('classes', [ClassController::class, 'store'])->name('classes.store');
@@ -59,4 +69,10 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
     Route::post('tutors/{tenant}/cards', [TutorCardController::class, 'generate'])->name('tutors.cards');
     Route::get('tutors/{tenant}/cards/download', [TutorCardController::class, 'download'])->name('tutors.cards.download');
     Route::post('tutors/{tenant}/cards/printed', [TutorCardController::class, 'printed'])->name('tutors.cards.printed');
+
+    Route::post('tutors/{tenant}/status', [TutorController::class, 'status'])->name('tutors.status');
+    Route::post('tutors/{tenant}/sender', [TutorController::class, 'sender'])->name('tutors.sender');
+    Route::get('tutors/{tenant}/logo', [TutorController::class, 'logo'])->name('tutors.logo');
+    Route::get('settings', [TutorController::class, 'settings'])->name('settings');
+    Route::put('settings', [TutorController::class, 'saveSettings'])->name('settings.save');
 });

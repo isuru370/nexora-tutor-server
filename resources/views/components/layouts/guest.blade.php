@@ -18,6 +18,13 @@
                 {{ $slot }}
             </div>
 
+            @auth
+                <form method="POST" action="{{ route('logout') }}" class="mt-4 text-center">
+                    @csrf
+                    <button class="text-sm font-medium text-navy-500 hover:text-navy-900">Log out</button>
+                </form>
+            @endauth
+
             <p class="mt-6 text-center text-sm text-navy-500">Nexora Tutor &middot; NexoraIT</p>
         </div>
     </main>

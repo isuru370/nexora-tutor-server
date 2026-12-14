@@ -25,6 +25,7 @@ class User extends Authenticatable
         'name',
         'mobile',
         'email',
+        'whatsapp',
         'role',
         'is_active',
         'mobile_verified_at',
@@ -40,6 +41,7 @@ class User extends Authenticatable
         return [
             'is_active' => 'boolean',
             'is_super_admin' => 'boolean',
+            'email_verified_at' => 'datetime',
             'mobile_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
