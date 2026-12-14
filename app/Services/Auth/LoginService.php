@@ -54,8 +54,21 @@ class LoginService
         $user->forceFill([
             'mobile_verified_at' => $user->mobile_verified_at ?? now(),
             'last_login_at' => now(),
+            // Numbers in NEXORA_SUPER_ADMINS run the admin panel
+            'is_super_admin' => $user->is_super_admin || self::isSuperAdminNumber($mobile),
         ])->save();
 
         return [$user, $isNew];
+    }
+
+    public static function isSuperAdminNumber(string $mobile): bool
+    {
+        foreach ((array) config('services.nexora.super_admins') as $number) {
+            if (\App\Support\Phone::normalize($number) === $mobile) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

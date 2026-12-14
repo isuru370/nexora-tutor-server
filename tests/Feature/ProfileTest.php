@@ -202,6 +202,9 @@ class ProfileTest extends TestCase
         $user = User::create(['tenant_id' => $tenant->id, 'mobile' => '94770000000', 'name' => 'Admin']);
         $user->forceFill(['is_super_admin' => true])->save();
 
+        // Email code of this login already checked
+        $this->withSession([\App\Http\Middleware\EnsureSuperAdmin::SESSION_KEY => $user->id]);
+
         return $user->fresh();
     }
 }

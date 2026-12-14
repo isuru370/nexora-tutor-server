@@ -28,6 +28,9 @@ class AdminCardTest extends TestCase
         $user = User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'User']);
         $user->forceFill(['is_super_admin' => $admin])->save();
 
+        // Email code of this login already checked
+        $this->withSession([\App\Http\Middleware\EnsureSuperAdmin::SESSION_KEY => $user->id]);
+
         return $user->fresh();
     }
 

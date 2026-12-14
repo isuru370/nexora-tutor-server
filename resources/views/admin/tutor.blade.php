@@ -63,6 +63,39 @@
         </section>
     @endif
 
+    {{-- Warning / message to the tutor --}}
+    <section class="mt-4 rounded-2xl bg-white p-5 ring-1 ring-navy-100">
+        <h2 class="font-semibold">Send a warning or message</h2>
+        <p class="text-sm text-navy-500">The tutor sees it at the top of the app and the web until they press OK.</p>
+        <form method="POST" action="{{ route('admin.tutors.notices', $tenant->id) }}" class="mt-3 space-y-3">
+            @csrf
+            <textarea name="message" rows="2" maxlength="500" required placeholder="e.g. Please pay this month's fee before the 20th."
+                      class="w-full rounded-xl px-3 py-2 text-sm ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            <div class="flex flex-wrap items-center gap-4 text-sm">
+                <label class="flex items-center gap-1.5"><input type="radio" name="level" value="warning" checked> Warning</label>
+                <label class="flex items-center gap-1.5"><input type="radio" name="level" value="info"> Message</label>
+                <label class="flex items-center gap-1.5"><input type="checkbox" name="send_sms" value="1"> Also send by SMS</label>
+                <button class="ml-auto rounded-xl bg-navy-900 px-4 py-2 font-semibold text-white hover:bg-navy-700">Send</button>
+            </div>
+        </form>
+
+        @if ($notices->isNotEmpty())
+            <ul class="mt-4 divide-y divide-navy-50 text-sm">
+                @foreach ($notices as $n)
+                    <li class="flex gap-3 py-2">
+                        <span class="w-16 shrink-0 font-semibold {{ $n->level === 'warning' ? 'text-amber-700' : 'text-sky-700' }}">{{ ucfirst($n->level) }}</span>
+                        <span class="flex-1">{{ $n->message }}</span>
+                        <span class="shrink-0 text-xs text-navy-500">
+                            {{ $n->created_at?->format('d M, h:i A') }}
+                            @if ($n->sms_sent) · SMS @endif
+                            · {{ $n->read_at ? 'seen' : 'not seen' }}
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
     @if ($errors->any())
         <div class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $errors->first() }}</div>
     @endif

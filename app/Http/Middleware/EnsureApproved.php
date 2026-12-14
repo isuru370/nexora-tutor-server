@@ -23,6 +23,11 @@ class EnsureApproved
             return $next($request);
         }
 
+        // A super admin who is not a tutor goes to the admin panel
+        if ($request->user()->isSuperAdmin() && ! $request->is('api/*')) {
+            return redirect()->route('admin.index');
+        }
+
         if ($request->is('api/*') || $request->expectsJson()) {
             return response()->json(['message' => TutorStage::message($stage), 'stage' => $stage], 403);
         }

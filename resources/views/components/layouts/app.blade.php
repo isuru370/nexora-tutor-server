@@ -145,6 +145,23 @@
                 </div>
             @endif
 
+            {{-- Warnings / messages from Nexora --}}
+            @auth
+                @foreach (\App\Models\TutorNotice::unreadFor(auth()->user()->tenant_id) as $notice)
+                    <div class="mb-4 flex items-start gap-3 rounded-xl px-4 py-3 text-sm ring-1 {{ $notice->level === 'warning' ? 'bg-amber-50 text-amber-900 ring-amber-200' : 'bg-sky-50 text-sky-900 ring-sky-200' }}">
+                        <div class="flex-1">
+                            <div class="font-semibold">{{ $notice->level === 'warning' ? 'Warning from Nexora' : 'Message from Nexora' }}</div>
+                            <div class="mt-0.5">{{ $notice->message }}</div>
+                            <div class="mt-1 text-xs opacity-70">{{ $notice->created_at?->format('d M Y, h:i A') }}</div>
+                        </div>
+                        <form method="POST" action="{{ route('notices.read', $notice->id) }}">
+                            @csrf
+                            <button class="rounded-lg px-2 py-1 text-xs font-semibold ring-1 ring-current/30 hover:bg-white/60">OK</button>
+                        </form>
+                    </div>
+                @endforeach
+            @endauth
+
             {{ $slot }}
         </div>
     </main>

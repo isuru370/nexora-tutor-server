@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProfileRequest;
 use App\Models\Image;
+use App\Models\TutorNotice;
 use App\Services\Auth\EmailVerificationService;
 use App\Services\Auth\OtpException;
 use App\Services\Profile\ProfileService;
@@ -136,6 +137,17 @@ class ProfileController extends Controller
             TutorStage::PROFILE => redirect()->route('profile.edit'),
             default => view('profile.waiting', ['stage' => $stage, 'tenant' => $request->user()->tenant]),
         };
+    }
+
+    /** Close a message from Nexora */
+    public function readNotice(Request $request, int $notice): RedirectResponse
+    {
+        TutorNotice::query()
+            ->where('tenant_id', $request->user()->tenant_id)
+            ->whereKey($notice)
+            ->update(['read_at' => now()]);
+
+        return back();
     }
 
     public function photo(Request $request): Response

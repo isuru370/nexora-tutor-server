@@ -91,6 +91,11 @@ class LoginController extends Controller
         $request->session()->forget(self::SESSION_MOBILE);
         $request->session()->regenerate();
 
+        // Nexora super admin: email code, then the admin panel
+        if ($user->isSuperAdmin()) {
+            return redirect()->route('admin.verify');
+        }
+
         return redirect()->intended(route('classes.index'));
     }
 

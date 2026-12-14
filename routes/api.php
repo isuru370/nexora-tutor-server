@@ -37,6 +37,7 @@ Route::prefix('v1')->group(function () {
         Route::post('me/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1');
         Route::post('me/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1');
         Route::post('me/sms-sender', [ProfileController::class, 'requestSender']);
+        Route::post('me/notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice');
 
         // Approved tutors only (403 with "stage" otherwise)
         Route::middleware('approved')->group(function () {

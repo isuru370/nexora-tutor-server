@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminLoginController;
 use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\ClassController;
@@ -37,6 +38,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1')->name('profile.email.verify');
     Route::post('profile/sms-sender', [ProfileController::class, 'requestSender'])->name('profile.sender');
     Route::get('waiting', [ProfileController::class, 'waiting'])->name('waiting');
+    Route::post('notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice')->name('notices.read');
 
     Route::middleware('approved')->group(function () {
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
@@ -61,6 +63,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 |--------------------------------------------------------------------------
 */
 
+// 2nd step every admin login: code by email
+Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('verify', [AdminLoginController::class, 'show'])->name('verify');
+    Route::post('verify', [AdminLoginController::class, 'verify'])->middleware('throttle:10,1');
+    Route::post('verify/send', [AdminLoginController::class, 'send'])->middleware('throttle:5,1')->name('verify.send');
+});
+
 Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [TutorCardController::class, 'index'])->name('index');
     Route::get('tutors/{tenant}', [TutorCardController::class, 'show'])->name('tutors.show');
@@ -72,6 +81,7 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
 
     Route::post('tutors/{tenant}/status', [TutorController::class, 'status'])->name('tutors.status');
     Route::post('tutors/{tenant}/sender', [TutorController::class, 'sender'])->name('tutors.sender');
+    Route::post('tutors/{tenant}/notices', [TutorController::class, 'notice'])->name('tutors.notices');
     Route::get('tutors/{tenant}/logo', [TutorController::class, 'logo'])->name('tutors.logo');
     Route::get('settings', [TutorController::class, 'settings'])->name('settings');
     Route::put('settings', [TutorController::class, 'saveSettings'])->name('settings.save');

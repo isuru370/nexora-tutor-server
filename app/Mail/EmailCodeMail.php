@@ -12,13 +12,16 @@ class EmailCodeMail extends Mailable
 {
     use Queueable;
 
-    public function __construct(public string $code, public string $name)
-    {
+    public function __construct(
+        public string $code,
+        public string $name,
+        public string $intro = 'Enter this code in Nexora Tutor to verify your email:',
+    ) {
     }
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Your Nexora Tutor email code: '.$this->code);
+        return new Envelope(subject: 'Your Nexora code: '.$this->code);
     }
 
     public function content(): Content

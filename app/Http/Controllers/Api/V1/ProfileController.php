@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProfileRequest;
 use App\Models\Image;
+use App\Models\TutorNotice;
 use App\Models\User;
 use App\Services\Auth\EmailVerificationService;
 use App\Services\Profile\ProfileService;
@@ -103,6 +104,17 @@ class ProfileController extends Controller
     {
         $request->validate(['code' => ['required', 'string', 'regex:/^\d{6}$/']]);
         $emails->verify($request->user(), $request->input('code'));
+
+        return $this->payload($request->user());
+    }
+
+    /** POST /api/v1/me/notices/{id}/read */
+    public function readNotice(Request $request, int $notice): JsonResponse
+    {
+        TutorNotice::query()
+            ->where('tenant_id', $request->user()->tenant_id)
+            ->whereKey($notice)
+            ->update(['read_at' => now()]);
 
         return $this->payload($request->user());
     }

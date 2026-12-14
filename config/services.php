@@ -23,6 +23,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Nexora super admins (web /admin)
+    |--------------------------------------------------------------------------
+    |
+    | Mobile numbers that are super admins (comma separated). They log in with
+    | the SMS code like everyone, and then with a code sent to their email
+    | (every login). If the admin has no email on the account, the code goes
+    | to NEXORA_ADMIN_EMAIL.
+    |
+    */
+
+    'nexora' => [
+        'super_admins' => array_filter(array_map('trim', explode(',', (string) env('NEXORA_SUPER_ADMINS', '0768971213')))),
+        'admin_email' => env('NEXORA_ADMIN_EMAIL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Login OTP
     |--------------------------------------------------------------------------
     */

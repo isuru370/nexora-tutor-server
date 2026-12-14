@@ -35,6 +35,8 @@ class TutorCardController extends Controller
     public function index(): View
     {
         $tutors = Tenant::query()
+            // Nexora's own accounts are not tutors
+            ->whereDoesntHave('users', fn ($q) => $q->where('is_super_admin', true))
             ->with('owner')
             ->withCount([
                 'users',
@@ -59,6 +61,7 @@ class TutorCardController extends Controller
         return view('admin.tutor', [
             'tenant' => $tenant->load('owner'),
             'logo' => \App\Models\Image::for(\App\Models\Image::LOGO, $tenant->id),
+            'notices' => \App\Models\TutorNotice::query()->where('tenant_id', $tenant->id)->latest('id')->limit(10)->get(),
             'stats' => $this->cards->stats($tenant),
             'design' => $this->designJson($design),
             'recent' => IdCard::query()->withoutGlobalScope('tenant')

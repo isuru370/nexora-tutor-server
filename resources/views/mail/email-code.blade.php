@@ -5,7 +5,7 @@
         <tr>
             <td style="padding:32px;">
                 <p style="margin:0 0 8px;font-size:18px;font-weight:bold;">Hello {{ $name }},</p>
-                <p style="margin:0 0 24px;color:#2a5677;">Enter this code in Nexora Tutor to verify your email:</p>
+                <p style="margin:0 0 24px;color:#2a5677;">{{ $intro }}</p>
                 <p style="margin:0 0 24px;font-size:34px;font-weight:bold;letter-spacing:8px;color:#13334c;">{{ $code }}</p>
                 <p style="margin:0;color:#2a5677;font-size:13px;">The code works for 10 minutes. If you did not ask for it, you can ignore this email.</p>
             </td>

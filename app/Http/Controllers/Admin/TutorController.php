@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Image;
 use App\Models\Tenant;
+use App\Models\TutorNotice;
+use App\Services\Sms\SmsService;
 use App\Support\PlatformSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,6 +48,32 @@ class TutorController extends Controller
         $tenant->forceFill(['sms_sender_status' => $data['status']])->save();
 
         return back()->with('status', 'Sender name '.$tenant->sms_sender_name.': '.$data['status'].'.');
+    }
+
+    /** Warning / message to the tutor (app + web, and SMS if ticked) */
+    public function notice(Request $request, Tenant $tenant, SmsService $sms): RedirectResponse
+    {
+        $data = $request->validate([
+            'level' => ['required', 'in:warning,info'],
+            'message' => ['required', 'string', 'max:500'],
+            'send_sms' => ['nullable', 'boolean'],
+        ]);
+
+        $smsSent = false;
+        if (! empty($data['send_sms']) && $tenant->owner) {
+            $result = $sms->send($tenant->owner->mobile, 'Nexora: '.$data['message']);
+            $smsSent = $result['success'];
+        }
+
+        TutorNotice::create([
+            'tenant_id' => $tenant->id,
+            'level' => $data['level'],
+            'message' => $data['message'],
+            'sms_sent' => $smsSent,
+            'sent_by' => $request->user()->id,
+        ]);
+
+        return back()->with('status', 'Message sent to '.($tenant->name ?? 'the tutor').($smsSent ? ' (also by SMS).' : '.'));
     }
 
     public function logo(Tenant $tenant): Response

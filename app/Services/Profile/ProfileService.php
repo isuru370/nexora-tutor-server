@@ -6,6 +6,7 @@ use App\Models\Grade;
 use App\Models\Image;
 use App\Models\Subject;
 use App\Models\Tenant;
+use App\Models\TutorNotice;
 use App\Models\User;
 use App\Support\ImageResizer;
 use App\Support\PlatformSettings;
@@ -166,6 +167,13 @@ class ProfileService
                 ],
             ],
             'sms_pricing' => PlatformSettings::smsPricing(),
+            // Warnings / messages from Nexora not closed yet
+            'notices' => TutorNotice::unreadFor($tenant->id)->map(fn (TutorNotice $n) => [
+                'id' => $n->id,
+                'level' => $n->level,
+                'message' => $n->message,
+                'created_at' => $n->created_at?->toIso8601String(),
+            ])->values()->all(),
         ];
     }
 
