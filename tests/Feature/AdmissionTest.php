@@ -173,7 +173,8 @@ class AdmissionTest extends TestCase
 
         // Turn the card fee off: it no longer shows
         $this->put("/admissions/{$ids[1]}", ['name' => 'Card fee', 'amount' => 200])->assertSessionHasNoErrors();
-        $this->get("/students/{$student->id}")->assertDontSee('Card fee');
+        $this->get('/admissions'); // shows the "Card fee saved." message once
+        $this->get("/students/{$student->id}")->assertOk()->assertDontSee('Card fee');
     }
 
     private function teacher(string $mobile = '94771234567', string $name = 'Saman Sir Maths'): User
