@@ -59,6 +59,84 @@ class DashboardController extends Controller
                 'present' => (int) $present->sum(),
             ],
             'unpaid' => count($receipts->unpaidAdmissions()),
-        ]);
+        ] + $this->money() + $this->people());
+    }
+
+    /** This month's money, today's money, the last 6 months, latest receipts */
+    private function money(): array
+    {
+        $tz = config('services.nexora.timezone', 'Asia/Colombo');
+        $now = \Carbon\CarbonImmutable::now($tz);
+        $income = fn (\Carbon\CarbonImmutable $from, \Carbon\CarbonImmutable $to) => (float) \App\Models\Receipt::query()
+            ->whereNull('cancelled_at')->where('paid_at', '>=', $from->utc())->where('paid_at', '<', $to->utc())->sum('total');
+        $spent = fn (\Carbon\CarbonImmutable $from, \Carbon\CarbonImmutable $to) => (float) \App\Models\Expense::query()
+            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<', $to->toDateString())->sum('amount');
+
+        $month = $now->startOfMonth();
+        $months = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $m = $month->subMonths($i);
+            $months[] = ['label' => $m->format('M'), 'income' => $income($m, $m->addMonth()), 'expenses' => $spent($m, $m->addMonth())];
+        }
+
+        // Class fees this month (by type of item)
+        $classFees = (float) \App\Models\ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.kind', \App\Models\ReceiptItem::CLASS_FEE)
+            ->where('receipts.paid_at', '>=', $month->utc())
+            ->sum('receipt_items.amount');
+
+        return [
+            'money' => [
+                'today' => $income($now->startOfDay(), $now->startOfDay()->addDay()),
+                'month' => end($months)['income'],
+                'expenses' => end($months)['expenses'],
+                'profit' => end($months)['income'] - end($months)['expenses'],
+                'class_fees' => $classFees,
+                'month_label' => $now->format('F'),
+            ],
+            'months' => $months,
+            'latest' => \App\Models\Receipt::query()->with('student:id,initial_name', 'items:id,receipt_id,kind')
+                ->latest('paid_at')->latest('id')->limit(6)->get(),
+        ];
+    }
+
+    /** Attendance this month, who came but has not paid this month, birthdays */
+    private function people(): array
+    {
+        $tz = config('services.nexora.timezone', 'Asia/Colombo');
+        $now = \Carbon\CarbonImmutable::now($tz);
+        $attendance = app(\App\Services\Reports\Reports::class)->dailyAttendance($now->startOfMonth()->startOfDay(), $now->startOfDay());
+
+        // Came this month to a monthly class, and this month's fee is not paid
+        $came = Attendance::query()
+            ->join('class_sessions', 'class_sessions.id', '=', 'attendances.class_session_id')
+            ->join('class_categories', 'class_categories.id', '=', 'attendances.class_category_id')
+            ->join('enrollments', 'enrollments.id', '=', 'attendances.enrollment_id')
+            ->where('class_categories.fee_type', 'monthly')
+            ->where('enrollments.free_card', false)
+            ->whereDate('class_sessions.date', '>=', $now->startOfMonth()->toDateString())
+            ->select('attendances.student_id', 'attendances.class_category_id')
+            ->distinct()
+            ->get();
+        $paid = \App\Models\ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.kind', \App\Models\ReceiptItem::CLASS_FEE)
+            ->whereDate('receipt_items.fee_month', $now->startOfMonth()->toDateString())
+            ->get(['receipt_items.student_id', 'receipt_items.class_category_id'])
+            ->map(fn ($r) => $r->student_id.'|'.$r->class_category_id)->flip();
+        $notPaid = $came->reject(fn ($r) => $paid->has($r->student_id.'|'.$r->class_category_id));
+        $notPaidStudents = Student::query()->whereIn('id', $notPaid->pluck('student_id')->unique())->orderBy('initial_name')->limit(6)->get(['id', 'initial_name', 'card_number']);
+
+        $birthdays = Student::query()->where('is_active', true)->whereNotNull('birthday')->get(['id', 'initial_name', 'birthday', 'card_number'])
+            ->filter(fn ($s) => $s->birthday->format('m-d') === $now->format('m-d'))->values();
+
+        return [
+            'attendance' => $attendance,
+            'feeDue' => ['count' => $notPaid->count(), 'students' => $notPaidStudents, 'people' => $notPaid->pluck('student_id')->unique()->count()],
+            'birthdays' => $birthdays,
+        ];
     }
 }

@@ -57,7 +57,9 @@ class DashboardTest extends TestCase
             ->assertSee('8:00 AM')
             ->assertSeeText('1/1 present')
             ->assertSee('Now')
-            ->assertSee('ID cards');
+            ->assertSee('ID cards')
+            ->assertSee('Income today')->assertSee('Profit')->assertSee('Came, but not paid')
+            ->assertSee('Last 6 months')->assertSee('Latest receipts');
 
         // Home goes to the dashboard
         $this->get('/')->assertRedirect('/dashboard');
