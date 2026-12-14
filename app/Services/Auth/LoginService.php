@@ -27,10 +27,7 @@ class LoginService
                 return [$user, false];
             }
 
-            $tenant = Tenant::create([
-                'plan' => 'trial',
-                'trial_ends_at' => now()->addDays(Tenant::TRIAL_DAYS),
-            ]);
+            $tenant = Tenant::create();
 
             // Starting category names (Theory, Revision, Paper class)
             CategoryType::makeDefaultsFor($tenant);

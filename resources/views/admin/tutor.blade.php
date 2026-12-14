@@ -35,11 +35,10 @@
             'Profile updated' => $updatedAt,
             'Approved' => $tenant->approved_at,
             'Last login' => $tenant->owner?->last_login_at,
-            'Trial ends' => $tenant->trial_ends_at,
         ] as $label => $date)
             <div>
                 <dt class="inline text-navy-500">{{ $label }}:</dt>
-                <dd class="inline">{{ $date ? $date->format($label === 'Trial ends' ? 'd M Y' : 'd M Y, h:i A') : '—' }}</dd>
+                <dd class="inline">{{ $date ? $date->format('d M Y, h:i A') : '—' }}</dd>
             </div>
         @endforeach
     </dl>

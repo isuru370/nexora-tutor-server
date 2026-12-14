@@ -153,7 +153,6 @@ class ProfileService
                 'status' => $tenant->status,
                 'status_note' => $tenant->status_note,
                 'plan' => $tenant->plan,
-                'trial_ends_at' => $tenant->trial_ends_at?->toDateString(),
                 'sms_balance' => $tenant->sms_balance,
                 'logo_url' => $logo ? $logoUrl.'?v='.$logo->version() : null,
                 'sms_sender' => SmsSenderService::info($tenant),

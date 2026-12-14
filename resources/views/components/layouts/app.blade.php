@@ -131,14 +131,6 @@
             @endif
         </nav>
 
-        {{-- Trial --}}
-        @if ($tenant?->plan === 'trial' && $tenant->trial_ends_at)
-            <div class="mx-4 mb-3 rounded-xl bg-white/10 px-3 py-2.5 text-xs">
-                <p class="font-semibold text-brand-300">Free trial</p>
-                <p class="text-white/70">Until {{ $tenant->trial_ends_at->format('j M Y') }}</p>
-            </div>
-        @endif
-
         {{-- Teacher + log out --}}
         <div class="flex items-center gap-3 border-t border-white/10 px-5 py-4">
             @if ($photo)

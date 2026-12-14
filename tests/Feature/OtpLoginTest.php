@@ -53,7 +53,7 @@ class OtpLoginTest extends TestCase
         $this->verify($this->sms->lastCode())
             ->assertOk()
             ->assertJsonStructure(['token', 'user' => ['id', 'mobile'], 'tenant' => ['id', 'plan']])
-            ->assertJson(['is_new' => true, 'stage' => 'register', 'needs_onboarding' => true, 'tenant' => ['plan' => 'trial', 'status' => 'pending']]);
+            ->assertJson(['is_new' => true, 'stage' => 'register', 'needs_onboarding' => true, 'tenant' => ['plan' => 'standard', 'status' => 'pending']]);
 
         $this->assertSame(1, Tenant::count());
         $user = User::firstOrFail();

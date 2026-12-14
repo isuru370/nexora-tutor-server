@@ -14,8 +14,6 @@ class Tenant extends Model
 {
     use SoftDeletes;
 
-    public const TRIAL_DAYS = 30;
-
     // Nexora approval
     public const PENDING = 'pending';
     public const APPROVED = 'approved';
@@ -40,7 +38,6 @@ class Tenant extends Model
         'card_prefix',
         'last_card_number',
         'plan',
-        'trial_ends_at',
         'sms_balance',
         'settings',
         'is_active',
@@ -49,7 +46,6 @@ class Tenant extends Model
     protected function casts(): array
     {
         return [
-            'trial_ends_at' => 'date',
             'settings' => 'array',
             'is_active' => 'boolean',
             'sms_balance' => 'integer',
