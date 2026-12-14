@@ -7,6 +7,9 @@
 <x-layouts.app :title="($editing ? 'Edit student' : 'New student').' · Nexora Tutor'">
     <a href="{{ $editing ? route('students.show', $student->id) : route('students.index') }}" class="text-sm font-medium text-brand-700 hover:underline">&larr; Back</a>
     <h1 class="mt-3 text-2xl font-semibold">{{ $editing ? 'Edit '.$student->initial_name : 'New student' }}</h1>
+    @if (! $editing && ($saved ?? null))
+        <p class="mt-1 text-sm font-medium text-emerald-700">{{ $saved->initial_name }} ({{ $saved->card_number }}) saved. Add the next student below.</p>
+    @endif
 
     <form method="POST" enctype="multipart/form-data"
           action="{{ $editing ? route('students.update', $student->id) : route('students.store') }}"
@@ -136,4 +139,8 @@
             <button class="rounded-xl bg-navy-900 px-6 py-3 font-semibold text-white hover:bg-navy-700">Save student</button>
         </div>
     </form>
+
+    @if (! $editing && ($saved ?? null))
+        @include('students._after_save')
+    @endif
 </x-layouts.app>

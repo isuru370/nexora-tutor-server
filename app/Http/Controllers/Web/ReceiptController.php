@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Receipt;
 use App\Models\Student;
 use App\Services\Payments\ReceiptService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ class ReceiptController extends Controller
     {
     }
 
-    public function payAdmissions(Request $request, int $student): RedirectResponse
+    public function payAdmissions(Request $request, int $student): RedirectResponse|JsonResponse
     {
         $model = Student::query()->findOrFail($student);
         $data = $request->validate([
@@ -36,7 +37,9 @@ class ReceiptController extends Controller
 
         // Nothing paid now: no receipt
         if ($ids === []) {
-            return redirect()->route('students.show', $model->id)->with('status', 'No admission paid now.');
+            return $request->expectsJson()
+                ? response()->json(['receipt' => null, 'html' => null])
+                : redirect()->route('students.show', $model->id)->with('status', 'No admission paid now.');
         }
 
         $receipt = $this->receipts->payAdmissions(
@@ -45,6 +48,13 @@ class ReceiptController extends Controller
             $data['client_uuid'],
             $request->user(),
         );
+
+        if ($request->expectsJson()) {
+            // The popup on the New student page shows it and prints it
+            $data = $this->receipts->toApi($receipt, $this->receipts->duplicates(collect([$receipt])));
+
+            return response()->json(['receipt' => $data, 'html' => view('receipts._paper', ['receipt' => $data])->render()]);
+        }
 
         return redirect()->route('receipts.show', $receipt->id);
     }

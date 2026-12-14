@@ -168,6 +168,19 @@ class AdmissionTest extends TestCase
 
         $this->get("/receipts/{$receipt->id}")->assertOk()->assertSee('RCE-00001')->assertSee('500.00')->assertSee('Print');
 
+        // On the New student page the popup pays by JSON and shows the receipt to print
+        $this->withSession(['saved_student' => $student->id])->get('/students/create')->assertOk()
+            ->assertSee('Admissions for S. Perera')
+            ->assertSee('Add to class');
+        $this->postJson("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid(), 'admission_ids' => []])
+            ->assertOk()->assertJsonPath('receipt', null);
+        $this->postJson("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid(), 'admission_ids' => [$ids[1]]])
+            ->assertOk()
+            ->assertJsonPath('receipt.receipt_no', 'RCE-00002')
+            ->assertJsonPath('html', fn ($html) => str_contains($html, 'RCE-00002') && str_contains($html, 'Card fee'));
+        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('receipt_no', 'RCE-00002')->firstOrFail()
+            ->forceFill(['cancelled_at' => now(), 'cancel_reason' => 'test'])->save();
+
         // Card fee can be paid later
         $this->get("/students/{$student->id}")->assertSee('Paid · RCE-00001')->assertSee('Not paid');
 

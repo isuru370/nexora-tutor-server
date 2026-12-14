@@ -236,8 +236,9 @@ class StudentTest extends TestCase
         ]));
 
         $student = Student::query()->withoutGlobalScope('tenant')->firstOrFail();
-        // Next: the admissions popup
-        $response->assertRedirect("/students/{$student->id}?admission=1");
+        // Stays on New student; the popup opens for the saved student
+        $response->assertRedirect('/students/create')->assertSessionHas('saved_student', $student->id);
+        $this->get('/students/create')->assertOk()->assertSee('S. Perera (SA-1001) saved');
 
         $this->assertSame('94712223334', $student->whatsapp_mobile);
         $this->assertNotNull($student->photo_updated_at);

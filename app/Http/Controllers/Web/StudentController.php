@@ -32,15 +32,25 @@ class StudentController extends Controller
 
     public function create(): View
     {
-        return view('students.form', ['student' => new Student(['gender' => 'male']), 'grades' => $this->grades()]);
+        // Just saved: the popup (admissions -> receipt -> Print / Add to class / Cancel)
+        $saved = session('saved_student') ? Student::query()->find(session('saved_student')) : null;
+
+        return view('students.form', [
+            'student' => new Student(['gender' => 'male']),
+            'grades' => $this->grades(),
+            'saved' => $saved,
+            'savedAdmissions' => $saved
+                ? collect(app(\App\Services\Payments\ReceiptService::class)->admissionsFor($saved))->where('paid', false)->where('is_active', true)->values()
+                : collect(),
+        ]);
     }
 
     public function store(StudentRequest $request): RedirectResponse
     {
         $student = $this->students->create($request->validated(), $request->file('photo'));
 
-        // Next: the admissions popup
-        return redirect()->route('students.show', ['student' => $student->id, 'admission' => 1])->with('status', 'Student saved.');
+        // Stay on New student: the admissions popup opens for this student
+        return redirect()->route('students.create')->with('saved_student', $student->id);
     }
 
     public function show(int $student): View
