@@ -91,7 +91,8 @@ class AdminLoginTest extends TestCase
             ->assertOk()->assertJsonCount(0, 'notices');
 
         // Another tutor cannot close it
-        $notice->update(['read_at' => null]);
+        // (the model in memory still has read_at null, so update the row directly)
+        TutorNotice::query()->whereKey($notice->id)->update(['read_at' => null]);
         $other = User::create(['tenant_id' => Tenant::create(['name' => 'X'])->id, 'mobile' => '94775555555']);
         $this->app['auth']->forgetGuards();
         $this->withToken($other->createToken('app')->plainTextToken)->postJson("/api/v1/me/notices/{$notice->id}/read");
