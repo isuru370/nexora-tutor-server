@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\ClassController;
+use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\StudentController;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +53,10 @@ Route::prefix('v1')->group(function () {
             Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission');
             Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
             Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
+
+            // Students in classes
+            Route::post('enrollments', [EnrollmentController::class, 'store']);
+            Route::get('students/{student}/enrollments', [EnrollmentController::class, 'forStudent'])->whereNumber('student');
             Route::get('receipts', [ReceiptController::class, 'index']);
             Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt');
 
