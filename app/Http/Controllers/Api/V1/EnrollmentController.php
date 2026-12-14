@@ -82,7 +82,7 @@ class EnrollmentController extends Controller
     {
         return response()->json([
             'data' => Enrollment::query()
-                ->where('is_active', true)
+                ->where('enrollments.is_active', true)
                 ->join('students', 'students.id', '=', 'enrollments.student_id')
                 ->get(['enrollments.id', 'enrollments.student_id', 'students.client_uuid as student_client_uuid',
                     'enrollments.tutor_class_id', 'enrollments.class_category_id', 'enrollments.free_card'])
