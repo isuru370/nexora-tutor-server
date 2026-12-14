@@ -129,6 +129,16 @@ class CardReplaceTest extends TestCase
         ])->assertRedirect('/cards/replace')->assertSessionHasErrors('old_card');
 
         $this->get('/cards/replace')->assertSee('Recently replaced')->assertSee('ST003');
+
+        // Report: this month, 2 replaced (1 paid Rs. 150, 1 free)
+        $this->get('/cards/report')->assertOk()
+            ->assertSee('Admission report')->assertSee('Not paid')
+            ->assertSee('Cards replaced')->assertSee('Rs. 150.00')->assertSee('1 paid · 1 free')
+            ->assertSee('Lost 1')->assertSee('Damaged 1');
+        $this->get('/cards/report?month=2020-01')->assertSee('No cards replaced this month');
+        $this->get('/cards/report/export?format=pdf')->assertOk()->assertSee('Card replace -')->assertSee('Rs. 150.00');
+        $this->get('/cards/report/export?format=xlsx')->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
 
     private function teacher(): User

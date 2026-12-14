@@ -61,13 +61,8 @@
         </div>
 
         {{-- Tabs --}}
-        <div class="mt-6 inline-flex rounded-2xl bg-white p-1 shadow-soft ring-1 ring-navy-100/70">
-            <a href="{{ $tabUrl('paid') }}" @class(['rounded-xl px-4 py-2 text-sm font-semibold transition', 'bg-navy-900 text-white' => $tab === 'paid', 'text-navy-500 hover:text-navy-900' => $tab !== 'paid'])>
-                Paid <span class="ml-1 opacity-70">{{ $paid->count() }}</span>
-            </a>
-            <a href="{{ $tabUrl('unpaid') }}" @class(['rounded-xl px-4 py-2 text-sm font-semibold transition', 'bg-navy-900 text-white' => $tab === 'unpaid', 'text-navy-500 hover:text-navy-900' => $tab !== 'unpaid'])>
-                Not paid <span class="ml-1 opacity-70">{{ count($rows) }}</span>
-            </a>
+        <div class="mt-6">
+            @include('unpaid._tabs', ['counts' => ['paid' => $paid->count(), 'unpaid' => count($rows)]])
         </div>
 
         @error('items')

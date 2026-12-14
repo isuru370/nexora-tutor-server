@@ -29,6 +29,71 @@ class CardReplaceController extends Controller
         ]);
     }
 
+    /** Card replace report: month -> how many, why, money received */
+    public function report(Request $request): View
+    {
+        [$month, $search] = $this->reportFilters($request);
+        $all = $this->reportQuery($month, $search)->get();
+
+        return view('cards.report', [
+            'month' => $month,
+            'months' => \App\Services\Reports\AdmissionReport::months(),
+            'search' => $search,
+            'rows' => $this->reportQuery($month, $search)->paginate(30)->withQueryString(),
+            'count' => $all->count(),
+            'paid' => $all->filter(fn ($r) => $r->receipt && ! $r->receipt->cancelled_at)->count(),
+            'total' => (float) $all->sum(fn ($r) => $r->receipt && ! $r->receipt->cancelled_at ? $r->receipt->total : 0),
+            'byReason' => $all->countBy('reason'),
+        ]);
+    }
+
+    public function exportReport(Request $request)
+    {
+        [$month, $search] = $this->reportFilters($request);
+        $tz = \App\Services\Reports\AdmissionReport::tz();
+        $rows = $this->reportQuery($month, $search)->get();
+
+        return \App\Support\Export::respond(
+            $request,
+            'Card replace - '.($month ? \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') : 'All months'),
+            ['Date', 'Student', 'Old card', 'New card', 'Reason', 'Note', 'Receipt', 'Fee (Rs.)'],
+            $rows->map(fn (CardReplacement $r) => [
+                $r->created_at?->setTimezone($tz)->format('Y-m-d h:i A'),
+                $r->student?->initial_name,
+                $r->old_card,
+                $r->new_card,
+                ucfirst($r->reason),
+                $r->note,
+                $r->receipt ? $r->receipt->receipt_no.($r->receipt->cancelled_at ? ' (cancelled)' : '') : 'Free',
+                $r->receipt && ! $r->receipt->cancelled_at ? (float) $r->receipt->total : 0.0,
+            ])->all(),
+            [20, 24, 10, 10, 10, 24, 20, 12],
+            (float) $rows->sum(fn ($r) => $r->receipt && ! $r->receipt->cancelled_at ? $r->receipt->total : 0),
+            wide: true,
+        );
+    }
+
+    private function reportFilters(Request $request): array
+    {
+        $month = (string) $request->input('month', now(\App\Services\Reports\AdmissionReport::tz())->format('Y-m'));
+
+        return [\App\Services\Reports\AdmissionReport::range($month) ? $month : null, trim((string) $request->input('search'))];
+    }
+
+    private function reportQuery(?string $month, string $search)
+    {
+        $range = \App\Services\Reports\AdmissionReport::range($month);
+
+        return CardReplacement::query()
+            ->with('student:id,initial_name,card_number', 'receipt:id,receipt_no,total,cancelled_at')
+            ->when($range, fn ($q) => $q->where('created_at', '>=', $range[0])->where('created_at', '<', $range[1]))
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('old_card', 'like', '%'.strtoupper($search).'%')
+                ->orWhere('new_card', 'like', '%'.strtoupper($search).'%')
+                ->orWhereHas('student', fn ($s) => $s->where('initial_name', 'like', '%'.$search.'%'))))
+            ->latest('id');
+    }
+
     public function store(Request $request, CardReplaceService $service): RedirectResponse
     {
         $data = $request->validate([

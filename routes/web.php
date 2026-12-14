@@ -98,6 +98,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         // Replace a card (needs the old card, the new card, a reason; fee or free)
         Route::get('cards/replace', [CardReplaceController::class, 'create'])->name('cards.replace');
         Route::post('cards/replace', [CardReplaceController::class, 'store'])->name('cards.replace.store');
+        Route::get('cards/report', [CardReplaceController::class, 'report'])->name('cards.report');
+        Route::get('cards/report/export', [CardReplaceController::class, 'exportReport'])->name('cards.report.export');
 
         // Add to class
         Route::get('add-to-class', [EnrollmentController::class, 'quick'])->name('enrollments.quick');
