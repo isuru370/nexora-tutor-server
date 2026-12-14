@@ -41,4 +41,84 @@
             @endif
         @endforeach
     </dl>
+
+    {{-- Admissions: paid / not paid, pay now or later --}}
+    @php
+        $unpaid = collect($admissions)->where('paid', false)->where('is_active', true)->values();
+        $rs = fn ($v) => 'Rs. '.number_format((float) $v, 2);
+    @endphp
+    <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100"
+             x-data="{ open: @js(request()->boolean('admission') && $unpaid->isNotEmpty()) }">
+        <div class="flex items-center justify-between gap-3">
+            <h2 class="font-semibold">Admissions</h2>
+            @if ($unpaid->isNotEmpty())
+                <button type="button" @click="open = true" class="rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700">Pay admission</button>
+            @endif
+        </div>
+
+        @if (empty($admissions))
+            <p class="mt-2 text-sm text-navy-500">No admissions set. <a href="{{ route('admissions.index') }}" class="font-medium text-brand-700 hover:underline">Add admissions</a></p>
+        @else
+            <ul class="mt-3 divide-y divide-navy-50 text-sm">
+                @foreach ($admissions as $a)
+                    <li class="flex items-center justify-between gap-3 py-2">
+                        <span>{{ $a['name'] }} <span class="text-navy-500">· {{ $rs($a['amount']) }}</span></span>
+                        @if ($a['paid'])
+                            <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Paid · {{ $a['receipt_no'] }}</span>
+                        @else
+                            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">Not paid</span>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($receipts->isNotEmpty())
+            <h3 class="mt-5 text-sm font-semibold text-navy-500">Receipts</h3>
+            <ul class="mt-2 flex flex-wrap gap-2">
+                @foreach ($receipts as $r)
+                    <li>
+                        <a href="{{ route('receipts.show', $r->id) }}"
+                           @class(['rounded-lg px-2.5 py-1 font-mono text-xs font-semibold ring-1', 'bg-white ring-navy-100 hover:ring-brand-500' => ! $r->cancelled_at, 'bg-red-50 text-red-700 ring-red-200 line-through' => $r->cancelled_at])>
+                            {{ $r->receipt_no }} · {{ $rs($r->total) }}
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        {{-- Popup: tick what is paid now --}}
+        @if ($unpaid->isNotEmpty())
+            <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/50 p-4" @keydown.escape.window="open = false">
+                <form method="POST" action="{{ route('students.admissions.pay', $student->id) }}" @click.outside="open = false"
+                      class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                      x-data="{ picked: [], amounts: @js($unpaid->pluck('amount', 'id')) }">
+                    @csrf
+                    <input type="hidden" name="client_uuid" value="{{ \App\Http\Controllers\Web\ReceiptController::newClientUuid() }}">
+                    <h3 class="text-lg font-semibold">Admissions for {{ $student->initial_name }}</h3>
+                    <p class="mt-1 text-sm text-navy-500">Tick what is paid now. Nothing ticked: just press Submit (no receipt).</p>
+
+                    <div class="mt-4 space-y-2">
+                        @foreach ($unpaid as $a)
+                            <label class="flex cursor-pointer items-center gap-3 rounded-xl p-3 ring-1 ring-navy-100 has-[:checked]:bg-brand-50 has-[:checked]:ring-brand-500">
+                                <input type="checkbox" name="admission_ids[]" value="{{ $a['id'] }}" x-model="picked" class="h-5 w-5">
+                                <span class="flex-1 font-medium">{{ $a['name'] }}</span>
+                                <span class="font-semibold">{{ $rs($a['amount']) }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+
+                    <div class="mt-4 flex items-center justify-between text-sm">
+                        <span class="text-navy-500">Total now</span>
+                        <span class="text-lg font-semibold" x-text="'Rs. ' + picked.reduce((t, id) => t + Number(amounts[id] ?? 0), 0).toFixed(2)"></span>
+                    </div>
+
+                    <div class="mt-5 flex gap-2">
+                        <button type="button" @click="open = false" class="flex-1 rounded-xl px-4 py-3 font-medium ring-1 ring-navy-100 hover:bg-navy-50">Later</button>
+                        <button class="flex-1 rounded-xl bg-navy-900 px-4 py-3 font-semibold text-white hover:bg-navy-700">Submit</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+    </section>
 </x-layouts.app>

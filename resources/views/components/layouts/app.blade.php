@@ -8,6 +8,7 @@
     $menu = [
         ['classes.index', 'classes.*', 'Classes', 'M4 6h16M4 12h16M4 18h10'],
         ['students.index', 'students.*', 'Students', 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 20a8 8 0 0 1 16 0'],
+        ['admissions.index', 'admissions.*', 'Admissions', 'M12 8v8M8 12h8M4 4h16v16H4z'],
     ];
     $admin = [
         ['admin.index', ['admin.index', 'admin.tutors.*'], 'Tutors & ID cards', 'M3 7h18v12H3zM7 11h4M7 15h7M16 11h2'],

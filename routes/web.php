@@ -4,9 +4,11 @@ use App\Http\Controllers\Admin\AdminLoginController;
 use App\Http\Controllers\Admin\SmsPaymentController;
 use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
+use App\Http\Controllers\Web\AdmissionController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
+use App\Http\Controllers\Web\ReceiptController;
 use App\Http\Controllers\Web\SmsSenderController;
 use App\Http\Controllers\Web\StudentController;
 use Illuminate\Support\Facades\Route;
@@ -65,6 +67,13 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
         Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
+
+        // Admissions and receipts
+        Route::get('admissions', [AdmissionController::class, 'index'])->name('admissions.index');
+        Route::post('admissions', [AdmissionController::class, 'store'])->name('admissions.store');
+        Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission')->name('admissions.update');
+        Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
+        Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('receipts.show');
     });
 });
 

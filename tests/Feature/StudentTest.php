@@ -236,7 +236,8 @@ class StudentTest extends TestCase
         ]));
 
         $student = Student::query()->withoutGlobalScope('tenant')->firstOrFail();
-        $response->assertRedirect("/students/{$student->id}");
+        // Next: the admissions popup
+        $response->assertRedirect("/students/{$student->id}?admission=1");
 
         $this->assertSame('94712223334', $student->whatsapp_mobile);
         $this->assertNotNull($student->photo_updated_at);

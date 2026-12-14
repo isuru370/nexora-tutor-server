@@ -1,0 +1,227 @@
+<?php
+
+namespace App\Services\Payments;
+
+use App\Models\Admission;
+use App\Models\Receipt;
+use App\Models\ReceiptItem;
+use App\Models\Student;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Support\TenantContext;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Payments and receipts (inside the tutor's tenant).
+ *
+ *  - Every payment gets the next number of this tutor: RCE-00001, RCE-00002 ...
+ *  - A payment made offline on the phone keeps its phone number too
+ *    (offline_receipt_no, e.g. OFF-A7K2-0001).
+ *  - The same request twice (client_uuid) gives the same receipt.
+ *  - Cancel keeps the receipt (and its number) but it is no longer income.
+ *  - Duplicate: the same student paid the same thing (item_key) on another
+ *    receipt that is not cancelled.
+ */
+class ReceiptService
+{
+    public const PREFIX = 'RCE-';
+
+    public const DIGITS = 5;
+
+    public const OFFLINE_PATTERN = '/^OFF-[A-Z0-9]{4}-\d{4,6}$/';
+
+    /**
+     * Pay admissions for a student.
+     *
+     * @param  array<int, array{admission_id: int, amount?: float|null}>  $items
+     */
+    public function payAdmissions(
+        Student $student,
+        array $items,
+        string $clientUuid,
+        ?User $by = null,
+        ?string $offlineNo = null,
+        ?Carbon $paidAt = null,
+    ): Receipt {
+        if ($existing = Receipt::query()->where('client_uuid', $clientUuid)->first()) {
+            return $existing->load('items', 'student');
+        }
+
+        if ($items === []) {
+            throw ValidationException::withMessages(['items' => 'Tick at least one admission.']);
+        }
+
+        if ($offlineNo !== null && ! preg_match(self::OFFLINE_PATTERN, $offlineNo)) {
+            throw ValidationException::withMessages(['offline_receipt_no' => 'Wrong offline receipt number.']);
+        }
+
+        $admissions = Admission::query()->whereIn('id', array_column($items, 'admission_id'))->get()->keyBy('id');
+
+        $lines = [];
+        foreach ($items as $item) {
+            $admission = $admissions->get((int) $item['admission_id']);
+            if (! $admission) {
+                throw ValidationException::withMessages(['items' => 'This admission is not in your list.']);
+            }
+
+            // The phone may have used the price it had offline
+            $amount = isset($item['amount']) && $item['amount'] !== null ? (float) $item['amount'] : (float) $admission->amount;
+
+            $lines[$admission->id] = [
+                'kind' => ReceiptItem::ADMISSION,
+                'admission_id' => $admission->id,
+                'item_key' => $admission->itemKey(),
+                'description' => $admission->name,
+                'amount' => round($amount, 2),
+            ];
+        }
+
+        return $this->create($student, array_values($lines), $clientUuid, $by, $offlineNo, $paidAt);
+    }
+
+    /** @param  array<int, array{kind: string, admission_id?: int|null, item_key: string, description: string, amount: float}>  $lines */
+    protected function create(Student $student, array $lines, string $clientUuid, ?User $by, ?string $offlineNo, ?Carbon $paidAt): Receipt
+    {
+        return DB::transaction(function () use ($student, $lines, $clientUuid, $by, $offlineNo, $paidAt) {
+            $tenant = Tenant::query()->lockForUpdate()->findOrFail(app(TenantContext::class)->id());
+            $sequence = $tenant->last_receipt_number + 1;
+            $tenant->forceFill(['last_receipt_number' => $sequence])->save();
+
+            $receipt = Receipt::create([
+                'student_id' => $student->id,
+                'client_uuid' => $clientUuid,
+                'sequence' => $sequence,
+                'receipt_no' => self::number($sequence),
+                'offline_receipt_no' => $offlineNo,
+                'total' => array_sum(array_column($lines, 'amount')),
+                // An offline payment keeps the time it was taken (not in the future)
+                'paid_at' => $paidAt && $paidAt->isPast() ? $paidAt : now(),
+                'received_by' => $by?->id,
+            ]);
+
+            foreach ($lines as $line) {
+                $receipt->items()->create($line + ['student_id' => $student->id]);
+            }
+
+            return $receipt->load('items', 'student');
+        });
+    }
+
+    public function cancel(Receipt $receipt, User $by, string $reason): void
+    {
+        if ($receipt->isCancelled()) {
+            throw ValidationException::withMessages(['reason' => 'This receipt is already cancelled.']);
+        }
+
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages(['reason' => 'Write why it is cancelled.']);
+        }
+
+        $receipt->forceFill([
+            'cancelled_at' => now(),
+            'cancel_reason' => trim($reason),
+            'cancelled_by' => $by->id,
+        ])->save();
+    }
+
+    public static function number(int $sequence): string
+    {
+        return self::PREFIX.str_pad((string) $sequence, self::DIGITS, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Item ids that the same student also paid on another valid receipt.
+     *
+     * @param  Collection<int, Receipt>  $receipts  with items
+     * @return array<int, true>  receipt_item id => true
+     */
+    public function duplicates(Collection $receipts): array
+    {
+        $items = $receipts->flatMap->items;
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $paid = ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->whereIn('receipt_items.student_id', $items->pluck('student_id')->unique())
+            ->whereIn('receipt_items.item_key', $items->pluck('item_key')->unique())
+            ->get(['receipt_items.id', 'receipt_items.student_id', 'receipt_items.item_key', 'receipt_items.receipt_id'])
+            ->groupBy(fn ($row) => $row->student_id.'|'.$row->item_key);
+
+        $cancelled = $receipts->filter->isCancelled()->pluck('id')->all();
+        $out = [];
+
+        foreach ($items as $item) {
+            if (in_array($item->receipt_id, $cancelled, true)) {
+                continue;
+            }
+
+            $same = $paid->get($item->student_id.'|'.$item->item_key, collect());
+            if ($same->where('receipt_id', '!=', $item->receipt_id)->isNotEmpty()) {
+                $out[$item->id] = true;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Active admissions for a student, with what is already paid */
+    public function admissionsFor(Student $student): array
+    {
+        $paid = ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.student_id', $student->id)
+            ->where('receipt_items.kind', ReceiptItem::ADMISSION)
+            ->get(['receipt_items.admission_id', 'receipts.receipt_no'])
+            ->keyBy('admission_id');
+
+        return Admission::query()
+            ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $paid->keys()))
+            ->orderBy('sort_order')->orderBy('name')
+            ->get()
+            ->map(fn (Admission $a) => $a->toApi() + [
+                'paid' => $paid->has($a->id),
+                'receipt_no' => $paid->get($a->id)?->receipt_no,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** What the app / web shows and prints */
+    public function toApi(Receipt $receipt, array $duplicates = []): array
+    {
+        $receipt->loadMissing('items', 'student');
+        $tenant = Tenant::query()->find($receipt->tenant_id);
+
+        return [
+            'id' => $receipt->id,
+            'client_uuid' => $receipt->client_uuid,
+            'receipt_no' => $receipt->receipt_no,
+            'offline_receipt_no' => $receipt->offline_receipt_no,
+            'total' => (float) $receipt->total,
+            'paid_at' => $receipt->paid_at?->toIso8601String(),
+            'cancelled' => $receipt->isCancelled(),
+            'cancel_reason' => $receipt->cancel_reason,
+            'student' => [
+                'id' => $receipt->student?->id,
+                'name' => $receipt->student?->initial_name,
+                'card_number' => $receipt->student?->card_number,
+            ],
+            'tutor' => ['name' => $tenant?->name],
+            'items' => $receipt->items->map(fn (ReceiptItem $i) => [
+                'id' => $i->id,
+                'kind' => $i->kind,
+                'admission_id' => $i->admission_id,
+                'description' => $i->description,
+                'amount' => (float) $i->amount,
+                'duplicate' => isset($duplicates[$i->id]),
+            ])->values()->all(),
+        ];
+    }
+}

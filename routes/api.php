@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
+use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\ClassController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -43,6 +45,15 @@ Route::prefix('v1')->group(function () {
             // SMS sender ID: accept the prices, then the bank receipt
             Route::post('me/sms-sender', [ProfileController::class, 'requestSender']);
             Route::post('me/sms-sender/receipt', [ProfileController::class, 'uploadReceipt'])->middleware('throttle:receipt');
+
+            // Admissions and receipts
+            Route::get('admissions', [AdmissionController::class, 'index']);
+            Route::post('admissions', [AdmissionController::class, 'store']);
+            Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission');
+            Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
+            Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
+            Route::get('receipts', [ReceiptController::class, 'index']);
+            Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt');
 
             Route::get('category-types', [CategoryTypeController::class, 'index']);
             Route::post('category-types', [CategoryTypeController::class, 'store']);

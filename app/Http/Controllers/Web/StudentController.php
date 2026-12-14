@@ -39,12 +39,19 @@ class StudentController extends Controller
     {
         $student = $this->students->create($request->validated(), $request->file('photo'));
 
-        return redirect()->route('students.show', $student->id)->with('status', 'Student saved.');
+        // Next: the admissions popup
+        return redirect()->route('students.show', ['student' => $student->id, 'admission' => 1])->with('status', 'Student saved.');
     }
 
     public function show(int $student): View
     {
-        return view('students.show', ['student' => Student::query()->with('grade')->findOrFail($student)]);
+        $model = Student::query()->with('grade')->findOrFail($student);
+
+        return view('students.show', [
+            'student' => $model,
+            'admissions' => app(\App\Services\Payments\ReceiptService::class)->admissionsFor($model),
+            'receipts' => \App\Models\Receipt::query()->where('student_id', $model->id)->latest('id')->limit(20)->get(),
+        ]);
     }
 
     public function edit(int $student): View

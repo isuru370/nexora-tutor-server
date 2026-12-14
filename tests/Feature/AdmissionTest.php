@@ -1,0 +1,205 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Receipt;
+use App\Models\Student;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class AdmissionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_tutor_makes_admissions_and_turns_them_off(): void
+    {
+        Sanctum::actingAs($this->teacher());
+
+        $id = $this->postJson('/api/v1/admissions', ['name' => 'Admission fee', 'amount' => 500])
+            ->assertCreated()
+            ->assertJsonPath('data.is_active', true)
+            ->json('data.id');
+
+        $this->postJson('/api/v1/admissions', ['name' => 'Admission fee', 'amount' => 300])
+            ->assertStatus(422)->assertJsonValidationErrors('name');
+
+        $this->putJson("/api/v1/admissions/{$id}", ['name' => 'Admission fee', 'amount' => 600, 'is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.amount', fn ($v) => (float) $v === 600.0)
+            ->assertJsonPath('data.is_active', false);
+
+        $this->getJson('/api/v1/admissions')->assertJsonCount(1, 'data');
+    }
+
+    public function test_pay_admissions_gives_rce_numbers_per_tutor(): void
+    {
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+        [$fee, $card] = $this->admissions();
+        $student = $this->student($teacher);
+
+        // The popup: active admissions, nothing paid yet
+        $this->getJson("/api/v1/students/{$student->id}/admissions")
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.paid', false);
+
+        $uuid = (string) Str::uuid();
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => $uuid,
+            'student_id' => $student->id,
+            'items' => [['admission_id' => $fee], ['admission_id' => $card]],
+        ])->assertCreated()
+            ->assertJsonPath('data.receipt_no', 'RCE-00001')
+            ->assertJsonPath('data.total', fn ($v) => (float) $v === 700.0)
+            ->assertJsonPath('data.student.name', 'S. Perera')
+            ->assertJsonPath('data.tutor.name', 'Saman Sir Maths')
+            ->assertJsonCount(2, 'data.items');
+
+        // Same request again (phone retried): the same receipt
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => $uuid, 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+        ])->assertOk()->assertJsonPath('data.receipt_no', 'RCE-00001');
+
+        $this->getJson("/api/v1/students/{$student->id}/admissions")
+            ->assertJsonPath('data.0.paid', true)
+            ->assertJsonPath('data.0.receipt_no', 'RCE-00001');
+
+        // Nothing ticked: no receipt
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [],
+        ])->assertStatus(422)->assertJsonValidationErrors('items');
+
+        // Another tutor starts from RCE-00001 too
+        $other = $this->teacher('94775555555', 'Kamal Science');
+        $this->app['auth']->forgetGuards();
+        Sanctum::actingAs($other);
+        $otherFee = $this->postJson('/api/v1/admissions', ['name' => 'Admission fee', 'amount' => 400])->json('data.id');
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $this->student($other, 'ST001')->id, 'items' => [['admission_id' => $otherFee]],
+        ])->assertCreated()->assertJsonPath('data.receipt_no', 'RCE-00001');
+
+        // ... and cannot use the first tutor's admission or student
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $otherFee]],
+        ])->assertNotFound();
+    }
+
+    public function test_offline_payment_keeps_its_phone_number_and_shows_duplicates(): void
+    {
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+        [$fee] = $this->admissions();
+        $student = $this->student($teacher);
+        $student->forceFill(['client_uuid' => $studentUuid = (string) Str::uuid()])->save();
+
+        // Paid on the web
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+        ])->assertCreated();
+
+        // The phone was offline and took it again (at its own price)
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(),
+            'student_client_uuid' => $studentUuid,
+            'items' => [['admission_id' => $fee, 'amount' => 450]],
+            'offline_receipt_no' => 'OFF-A7K2-0001',
+            'paid_at' => now()->subHour()->toIso8601String(),
+        ])->assertCreated()
+            ->assertJsonPath('data.receipt_no', 'RCE-00002')
+            ->assertJsonPath('data.offline_receipt_no', 'OFF-A7K2-0001')
+            ->assertJsonPath('data.total', fn ($v) => (float) $v === 450.0)
+            ->assertJsonPath('data.items.0.duplicate', true);
+
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id,
+            'items' => [['admission_id' => $fee]], 'offline_receipt_no' => 'bad',
+        ])->assertStatus(422)->assertJsonValidationErrors('offline_receipt_no');
+
+        $this->getJson('/api/v1/receipts')
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.items.0.duplicate', true)
+            ->assertJsonPath('data.1.items.0.duplicate', true);
+
+        // Cancel one: kept in the DB, no longer a duplicate, not income
+        $first = Receipt::query()->withoutGlobalScope('tenant')->where('receipt_no', 'RCE-00001')->firstOrFail();
+        app(\App\Services\Payments\ReceiptService::class)->cancel($first, $teacher, 'Paid twice');
+
+        $this->getJson('/api/v1/receipts')
+            ->assertJsonPath('data.0.items.0.duplicate', false)
+            ->assertJsonPath('data.1.cancelled', true)
+            ->assertJsonPath('data.1.cancel_reason', 'Paid twice');
+
+        $this->assertSame(2, Receipt::query()->withoutGlobalScope('tenant')->count());
+        $this->assertSame(450.0, (float) Receipt::query()->withoutGlobalScope('tenant')->valid()->sum('total'));
+    }
+
+    public function test_web_admissions_popup_and_printable_receipt(): void
+    {
+        $this->withoutVite();
+        $teacher = $this->teacher();
+        $this->actingAs($teacher);
+
+        $this->post('/admissions', ['name' => 'Admission fee', 'amount' => 500])->assertSessionHasNoErrors();
+        $this->post('/admissions', ['name' => 'Card fee', 'amount' => 200])->assertSessionHasNoErrors();
+        $this->get('/admissions')->assertOk()->assertSee('Card fee');
+
+        $student = $this->student($teacher);
+        $ids = \App\Models\Admission::query()->withoutGlobalScope('tenant')->orderBy('id')->pluck('id')->all();
+
+        // The popup after registering
+        $this->get("/students/{$student->id}?admission=1")->assertOk()
+            ->assertSee('Admissions for S. Perera')
+            ->assertSee('Rs. 500.00');
+
+        // Nothing ticked: no receipt
+        $this->post("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid()])
+            ->assertRedirect("/students/{$student->id}");
+        $this->assertSame(0, Receipt::query()->withoutGlobalScope('tenant')->count());
+
+        // Admission fee ticked: receipt RCE-00001
+        $response = $this->post("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid(), 'admission_ids' => [$ids[0]]]);
+        $receipt = Receipt::query()->withoutGlobalScope('tenant')->firstOrFail();
+        $response->assertRedirect("/receipts/{$receipt->id}");
+
+        $this->get("/receipts/{$receipt->id}")->assertOk()->assertSee('RCE-00001')->assertSee('500.00')->assertSee('Print');
+
+        // Card fee can be paid later
+        $this->get("/students/{$student->id}")->assertSee('Paid · RCE-00001')->assertSee('Not paid');
+
+        // Turn the card fee off: it no longer shows
+        $this->put("/admissions/{$ids[1]}", ['name' => 'Card fee', 'amount' => 200])->assertSessionHasNoErrors();
+        $this->get("/students/{$student->id}")->assertDontSee('Card fee');
+    }
+
+    private function teacher(string $mobile = '94771234567', string $name = 'Saman Sir Maths'): User
+    {
+        $tenant = Tenant::create(['name' => $name]);
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
+
+        return User::create(['tenant_id' => $tenant->id, 'mobile' => $mobile, 'name' => 'Saman'])->fresh();
+    }
+
+    /** @return array{0: int, 1: int} */
+    private function admissions(): array
+    {
+        return [
+            $this->postJson('/api/v1/admissions', ['name' => 'Admission fee', 'amount' => 500])->json('data.id'),
+            $this->postJson('/api/v1/admissions', ['name' => 'Card fee', 'amount' => 200])->json('data.id'),
+        ];
+    }
+
+    private function student(User $teacher, string $card = 'SSM001'): Student
+    {
+        $id = DB::table('students')->insertGetId([
+            'tenant_id' => $teacher->tenant_id, 'card_number' => $card, 'initial_name' => 'S. Perera',
+            'gender' => 'male', 'guardian_mobile' => '94771111111', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return Student::query()->withoutGlobalScope('tenant')->findOrFail($id);
+    }
+}
