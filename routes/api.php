@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttendanceController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CardReplaceController;
 use App\Http\Controllers\Api\V1\AdmissionController;
@@ -67,6 +68,10 @@ Route::prefix('v1')->group(function () {
             Route::put('sessions/{session}', [SessionController::class, 'update'])->whereNumber('session');
             Route::post('sessions/{session}/cancel', [SessionController::class, 'cancel'])->whereNumber('session');
             Route::post('sessions/{session}/restore', [SessionController::class, 'restore'])->whereNumber('session');
+
+            // QR attendance
+            Route::post('attendance/scan', [AttendanceController::class, 'scan']);
+            Route::post('attendance', [AttendanceController::class, 'store']);
 
             // Students in classes
             Route::post('enrollments', [EnrollmentController::class, 'store']);

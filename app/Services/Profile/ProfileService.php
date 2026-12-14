@@ -163,6 +163,12 @@ class ProfileService
                 'settings' => [
                     'print_receipts' => (bool) $tenant->print_receipts,
                     'sms_receipts' => (bool) $tenant->sms_receipts,
+                    'sms_attendance' => (bool) $tenant->sms_attendance,
+                    'sms_schedule' => (bool) $tenant->sms_schedule,
+                    'sms_class_fee' => (bool) $tenant->sms_class_fee,
+                    'attendance_before_minutes' => (int) ($tenant->attendance_before_minutes ?? 60),
+                    'attendance_after_minutes' => (int) ($tenant->attendance_after_minutes ?? 0),
+                    'attendance_no_time_limit' => (bool) $tenant->attendance_no_time_limit,
                 ],
             ],
             'sms_pricing' => PlatformSettings::smsPricing() + ['bank' => PlatformSettings::bank()],

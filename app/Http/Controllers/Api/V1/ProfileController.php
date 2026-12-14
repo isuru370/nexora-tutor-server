@@ -26,7 +26,9 @@ use Symfony\Component\HttpFoundation\Response;
  *   POST   /api/v1/me/email/verify       {code}
  *   POST   /api/v1/me/sms-sender         {sender_name, accept}       (approved tutors)
  *   POST   /api/v1/me/sms-sender/receipt {receipt}  photo or PDF, base64
- *   PUT    /api/v1/me/settings           {print_receipts, sms_receipts}  (approved tutors)
+ *   PUT    /api/v1/me/settings           print_receipts, sms_receipts, sms_attendance, sms_schedule,
+ *                                         sms_class_fee, attendance_before_minutes,
+ *                                         attendance_after_minutes, attendance_no_time_limit
  */
 class ProfileController extends Controller
 {
@@ -138,15 +140,21 @@ class ProfileController extends Controller
         $data = $request->validate([
             'print_receipts' => ['sometimes', 'boolean'],
             'sms_receipts' => ['sometimes', 'boolean'],
+            'sms_attendance' => ['sometimes', 'boolean'],
+            'sms_schedule' => ['sometimes', 'boolean'],
+            'sms_class_fee' => ['sometimes', 'boolean'],
+            'attendance_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
+            'attendance_after_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
+            'attendance_no_time_limit' => ['sometimes', 'boolean'],
         ]);
 
         $tenant = $request->user()->tenant;
 
         // SMS go only in the tutor's own approved sender ID
-        if (! empty($data['sms_receipts']) && $tenant->sms_sender_status !== \App\Models\Tenant::SENDER_APPROVED) {
-            throw \Illuminate\Validation\ValidationException::withMessages([
-                'sms_receipts' => 'You need an approved SMS Sender ID first.',
-            ]);
+        foreach (['sms_receipts', 'sms_attendance', 'sms_schedule', 'sms_class_fee'] as $key) {
+            if (! empty($data[$key]) && ! $tenant->canSendSms()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([$key => 'You need an approved SMS Sender ID first.']);
+            }
         }
 
         $tenant->forceFill($data)->save();

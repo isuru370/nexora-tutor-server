@@ -57,6 +57,12 @@ class Tenant extends Model
             'profile_updated_at' => 'datetime',
             'print_receipts' => 'boolean',
             'sms_receipts' => 'boolean',
+            'attendance_before_minutes' => 'integer',
+            'attendance_after_minutes' => 'integer',
+            'attendance_no_time_limit' => 'boolean',
+            'sms_attendance' => 'boolean',
+            'sms_schedule' => 'boolean',
+            'sms_class_fee' => 'boolean',
             'sms_sender_requested_at' => 'datetime',
         ];
     }
@@ -85,5 +91,11 @@ class Tenant extends Model
     public function isOnboarded(): bool
     {
         return filled($this->name);
+    }
+
+    /** SMS go only in the tutor's own approved sender ID (never Nexora's) */
+    public function canSendSms(): bool
+    {
+        return $this->sms_sender_status === self::SENDER_APPROVED && filled($this->sms_sender_name);
     }
 }

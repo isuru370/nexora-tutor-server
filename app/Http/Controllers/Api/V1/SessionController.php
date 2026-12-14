@@ -74,6 +74,9 @@ class SessionController extends Controller
             throw ValidationException::withMessages(['date' => 'This class already has a day on that date.']);
         }
 
+        $before = $model->replicate();
+        $before->date = $model->date;
+
         $model->update([
             'date' => $data['date'],
             'start_time' => $data['start_time'],
@@ -82,7 +85,19 @@ class SessionController extends Controller
             'note' => $data['note'] ?? $model->note,
         ]);
 
-        return response()->json(['data' => $model->fresh(['tutorClass', 'category'])->toApi()]);
+        $fresh = $model->fresh(['tutorClass', 'category']);
+        $this->smsParents($fresh, sprintf(
+            '%s %s class on %s is now on %s, %s - %s%s.',
+            $fresh->tutorClass?->name,
+            $fresh->category?->name,
+            $before->date->format('D d M'),
+            $fresh->date->format('D d M'),
+            $this->time($fresh->start_time),
+            $this->time($fresh->end_time),
+            $fresh->hall ? ', '.$fresh->hall : '',
+        ));
+
+        return response()->json(['data' => $fresh->toApi()]);
     }
 
     public function cancel(Request $request, int $session): JsonResponse
@@ -96,7 +111,16 @@ class SessionController extends Controller
             'note' => $data['reason'] ?? $model->note,
         ]);
 
-        return response()->json(['data' => $model->fresh(['tutorClass', 'category'])->toApi()]);
+        $fresh = $model->fresh(['tutorClass', 'category']);
+        $this->smsParents($fresh, sprintf(
+            '%s %s class on %s is cancelled.%s',
+            $fresh->tutorClass?->name,
+            $fresh->category?->name,
+            $fresh->date->format('D d M'),
+            filled($data['reason'] ?? null) ? ' '.$data['reason'] : '',
+        ));
+
+        return response()->json(['data' => $fresh->toApi()]);
     }
 
     public function restore(int $session): JsonResponse
@@ -105,6 +129,31 @@ class SessionController extends Controller
         $model->update(['status' => ClassSession::SCHEDULED, 'cancelled_at' => null]);
 
         return response()->json(['data' => $model->fresh(['tutorClass', 'category'])->toApi()]);
+    }
+
+    /** Schedule SMS to the parents (tutor setting + approved sender ID). Never stops the change. */
+    private function smsParents(ClassSession $session, string $text): void
+    {
+        $tenant = \App\Models\Tenant::query()->find($session->tenant_id);
+        if (! $tenant?->sms_schedule || ! $tenant->canSendSms()) {
+            return;
+        }
+
+        $numbers = \App\Services\Attendance\AttendanceService::parentsOf($session->class_category_id)->all();
+        if ($numbers === []) {
+            return;
+        }
+
+        try {
+            app(\App\Services\Sms\SmsService::class)->withSender($tenant->sms_sender_name)->sendTo($numbers, $tenant->name.': '.$text);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function time(?string $hhmm): string
+    {
+        return \Illuminate\Support\Carbon::createFromFormat('H:i', substr((string) $hhmm, 0, 5))->format('h:i A');
     }
 
     /** Only today and later */
