@@ -79,7 +79,9 @@ class AdminLoginTest extends TestCase
         $notice = TutorNotice::firstOrFail();
         $this->assertTrue($notice->sms_sent);
 
-        // App: in /me until closed
+        // App: in /me until closed (forget the admin web login first:
+        // Sanctum checks the web login before the token)
+        $this->app['auth']->forgetGuards();
         $token = $tutor->createToken('app')->plainTextToken;
         $this->withToken($token)->getJson('/api/v1/me')
             ->assertJsonPath('notices.0.message', 'Please pay the fee.')
@@ -91,6 +93,7 @@ class AdminLoginTest extends TestCase
         // Another tutor cannot close it
         $notice->update(['read_at' => null]);
         $other = User::create(['tenant_id' => Tenant::create(['name' => 'X'])->id, 'mobile' => '94775555555']);
+        $this->app['auth']->forgetGuards();
         $this->withToken($other->createToken('app')->plainTextToken)->postJson("/api/v1/me/notices/{$notice->id}/read");
         $this->assertNull($notice->fresh()->read_at);
 
