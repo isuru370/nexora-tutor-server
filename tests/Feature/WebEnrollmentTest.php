@@ -117,6 +117,13 @@ class WebEnrollmentTest extends TestCase
         $this->get("/classes/{$class['id']}")->assertSee('K. Perera')->assertSee('ST001');
         $this->getJson('/students/find?q=ST001')->assertJsonPath('data.0.joined', [$theory['id']]);
 
+        // Sidebar page
+        $this->get('/add-to-class')->assertOk()->assertSee('Find the student')->assertSee('Grade 11 Maths');
+        DB::table('enrollments')->delete();
+        $this->from('/add-to-class')->post("/students/{$studentId}/classes", [
+            'back' => 'quick', 'class_category_id' => $theory['id'], 'free_card' => '1',
+        ])->assertRedirect('/add-to-class')->assertSessionHas('status', 'K. Perera added to Grade 11 Maths · Theory.');
+
         // Twice: the error shows on the class page
         $this->from("/classes/{$class['id']}")->post("/students/{$studentId}/classes", [
             'back' => 'class', 'class_category_id' => $theory['id'], 'fee_option_id' => $theory['fee_options'][0]['id'],

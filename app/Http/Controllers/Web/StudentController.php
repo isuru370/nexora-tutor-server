@@ -76,6 +76,7 @@ class StudentController extends Controller
             'name' => $s->initial_name,
             'card' => $s->card_number,
             'grade' => $s->grade?->name,
+            'grade_id' => $s->grade_id,
             'photo' => $s->hasPhoto() ? route('students.photo', $s->id).'?v='.$s->photo_updated_at->timestamp : null,
             'letter' => strtoupper(mb_substr(preg_replace('/^([A-Za-z]\.\s*)+/', '', $s->initial_name) ?: $s->initial_name, 0, 1)),
             'joined' => $joined->get($s->id, collect())->all(),

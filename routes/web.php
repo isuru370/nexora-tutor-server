@@ -83,6 +83,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
 
         // Add to class
+        Route::get('add-to-class', [EnrollmentController::class, 'quick'])->name('enrollments.quick');
         Route::get('students/{student}/classes', [EnrollmentController::class, 'create'])->whereNumber('student')->name('enrollments.create');
         Route::post('students/{student}/classes', [EnrollmentController::class, 'store'])->whereNumber('student')->name('enrollments.store');
 
