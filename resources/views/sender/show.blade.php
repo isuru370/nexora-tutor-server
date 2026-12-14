@@ -56,10 +56,21 @@
             @csrf
             <h2 class="text-lg font-semibold">{{ $status === 'payment' ? 'නම වෙනස් කරන්න' : 'ඔබට අවශ්‍ය නම' }}</h2>
 
-            <div>
-                <input name="sender_name" maxlength="11" value="{{ old('sender_name', $status === 'rejected' ? '' : $info['name']) }}" placeholder="SamanMaths"
-                       class="w-full max-w-xs rounded-xl px-3.5 py-2.5 font-mono ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <p class="mt-1 text-xs text-navy-500">ඉංග්‍රීසි අකුරු හෝ ඉලක්කම් 2 සිට 11 දක්වා (උදා: SamanMaths).</p>
+            <div x-data="{ name: @js(old('sender_name', $status === 'rejected' ? '' : ($info['name'] ?? ''))) }">
+                <div class="flex max-w-xs items-center gap-2">
+                    <input name="sender_name" x-model="name" maxlength="11" placeholder="SamanMaths" autocomplete="off"
+                           @input="name = name.replace(/[^A-Za-z0-9 ]/g, '')"
+                           :class="name.trim().length > 11 ? 'ring-red-400' : 'ring-navy-100'"
+                           class="w-full rounded-xl px-3.5 py-2.5 font-mono ring-1 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <span class="shrink-0 text-sm font-semibold tabular-nums"
+                          :class="name.trim().length === 11 ? 'text-amber-600' : 'text-navy-500'"
+                          x-text="name.trim().length + '/11'"></span>
+                </div>
+                <p class="mt-1 text-xs text-navy-500">
+                    <b>උපරිම අකුරු 11 යි</b> (අවම 2). ඉංග්‍රීසි අකුරු සහ ඉලක්කම් පමණයි (උදා: SamanMaths).
+                    SMS ජාලයන් අකුරු 11 කට වඩා දිග නම් පිළිගන්නේ නැහැ.
+                </p>
+                <p x-show="name.trim().length === 11" class="mt-1 text-xs font-medium text-amber-600">අකුරු 11 ම පිරිලා. තවත් අකුරු දාන්න බැහැ.</p>
                 @error('sender_name') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </div>
 

@@ -39,7 +39,7 @@ class SmsSenderController extends Controller
     public function start(Request $request): RedirectResponse
     {
         abort_unless($request->user()->isOwner(), 403);
-        $request->validate(['sender_name' => ['required', 'string', 'max:11']]);
+        $request->validate(['sender_name' => ['required', 'string', 'max:100']], ['sender_name.required' => 'Sender ID නම ගහන්න.']);
 
         $this->senders->start($request->user()->tenant, $request->input('sender_name'), $request->boolean('accept'));
 

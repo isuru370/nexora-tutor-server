@@ -34,6 +34,14 @@ class SmsSenderTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'Saman Maths!', 'accept' => true])
             ->assertStatus(422)->assertJsonValidationErrors('sender_name');
 
+        // More than 11 letters: says how many were typed
+        $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'SamanMathsClass', 'accept' => true])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.sender_name.0', fn ($m) => str_contains($m, 'Max 11 letters, you typed 15'));
+
+        // Exactly 11 is fine
+        $this->assertNull(\App\Services\Sms\SmsSenderService::nameError('SamanMaths1'));
+
         $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'SamanMaths', 'accept' => true])
             ->assertOk()
             ->assertJsonPath('tenant.sms_sender.status', 'payment')

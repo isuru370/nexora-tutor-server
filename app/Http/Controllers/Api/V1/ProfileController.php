@@ -124,7 +124,7 @@ class ProfileController extends Controller
     public function requestSender(Request $request, SmsSenderService $senders): JsonResponse
     {
         abort_unless($request->user()->isOwner(), 403);
-        $request->validate(['sender_name' => ['required', 'string', 'max:11'], 'accept' => ['nullable', 'boolean']]);
+        $request->validate(['sender_name' => ['required', 'string', 'max:100'], 'accept' => ['nullable', 'boolean']]);
         $senders->start($request->user()->tenant, $request->input('sender_name'), $request->boolean('accept'));
 
         return $this->payload($request->user());

@@ -30,15 +30,18 @@ class SmsSenderService
 
     public const RECEIPT_MAX_SIDE = 2000;
 
+    /** Sri Lankan SMS networks allow at most 11 letters */
+    public const MAX_LENGTH = 11;
+
+    public const MIN_LENGTH = 2;
+
     /** Step 1 */
     public function start(Tenant $tenant, string $name, bool $accepted): void
     {
         $name = trim($name);
 
-        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9 ]{1,10}$/', $name) || ! preg_match('/[A-Za-z]/', $name)) {
-            throw ValidationException::withMessages([
-                'sender_name' => 'Use 2 to 11 English letters or numbers (e.g. SamanMaths).',
-            ]);
+        if ($error = self::nameError($name)) {
+            throw ValidationException::withMessages(['sender_name' => $error]);
         }
 
         if (! $accepted) {
@@ -121,6 +124,28 @@ class SmsSenderService
                 'sms_sender_note' => $ok ? null : $note,
             ])->save();
         });
+    }
+
+    /** Clear message for a bad sender ID name, or null when it is OK */
+    public static function nameError(string $name): ?string
+    {
+        $length = mb_strlen($name);
+
+        if ($length > self::MAX_LENGTH) {
+            return 'Sender ID එකට අකුරු '.self::MAX_LENGTH.' කට වඩා බැහැ. ඔබ අකුරු '.$length.' ක් ගහලා තියෙනවා. '
+                .'(Max '.self::MAX_LENGTH.' letters, you typed '.$length.'.)';
+        }
+
+        if ($length < self::MIN_LENGTH) {
+            return 'Sender ID එකට අවම වශයෙන් අකුරු '.self::MIN_LENGTH.' ක් ඕනේ. (At least '.self::MIN_LENGTH.' letters.)';
+        }
+
+        if (! preg_match('/^[A-Za-z0-9 ]+$/', $name) || ! preg_match('/[A-Za-z]/', $name)) {
+            return 'ඉංග්‍රීසි අකුරු සහ ඉලක්කම් පමණයි, අඩුම තරමින් එක අකුරක් ඕනේ (උදා: SamanMaths). '
+                .'(English letters and numbers only.)';
+        }
+
+        return null;
     }
 
     /** @return array{0: string, 1: string} [bytes, mime] */
