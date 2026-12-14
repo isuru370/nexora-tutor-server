@@ -143,7 +143,7 @@
 
     <div class="mt-4 grid gap-3 sm:grid-cols-4">
         @foreach ([
-            'Downloaded' => [$stats['total'], 'ring-navy-100'],
+            'Issued (downloaded)' => [$stats['total'], 'ring-navy-100'],
             'Given to students' => [$stats['given'], 'ring-navy-100'],
             'In stock (free)' => [$stats['free'], $stats['total'] > 0 && $stats['low'] ? 'ring-red-300' : 'ring-navy-100'],
             'Replaced (lost)' => [$stats['disabled'], 'ring-navy-100'],

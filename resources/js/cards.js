@@ -50,7 +50,7 @@ export async function drawCard(design, number, canvas = document.createElement('
     const qr = design.layout.qr;
     const qrSize = mm(qr.size);
     const qrCanvas = document.createElement('canvas');
-    await QRCode.toCanvas(qrCanvas, number, {
+    await QRCode.toCanvas(qrCanvas, qrText(number), {
         width: qrSize,
         margin: 1,
         errorCorrectionLevel: 'M',
@@ -68,6 +68,11 @@ export async function drawCard(design, number, canvas = document.createElement('
     ctx.fillText(number, x, mm(n.y));
 
     return canvas;
+}
+
+/** Inside every card's QR code (the app reads qr_code) */
+export function qrText(number) {
+    return JSON.stringify({ name: 'nexora_tutor', qr_code: number });
 }
 
 function canvasToBlob(canvas) {

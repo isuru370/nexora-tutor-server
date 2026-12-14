@@ -7,6 +7,7 @@ use App\Models\CardDesign;
 use App\Models\IdCard;
 use App\Models\Student;
 use App\Models\Tenant;
+use App\Models\TutorNotice;
 use App\Models\TutorClass;
 use App\Services\Cards\CardService;
 use Illuminate\Http\JsonResponse;
@@ -49,7 +50,7 @@ class TutorCardController extends Controller
         $cards = IdCard::query()->withoutGlobalScope('tenant')
             ->whereIn('tenant_id', $ids)
             ->groupBy('tenant_id')
-            ->selectRaw('tenant_id, COUNT(*) as total, SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL AND printed_at IS NOT NULL THEN 1 ELSE 0 END) as free')
+            ->selectRaw('tenant_id, COUNT(*) as total, SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL THEN 1 ELSE 0 END) as free')
             ->get()
             ->keyBy('tenant_id');
 
@@ -180,6 +181,14 @@ class TutorCardController extends Controller
         $request->validate(['count' => ['required', 'integer', 'min:1', 'max:'.CardService::MAX_PER_GENERATE]]);
 
         $numbers = $this->cards->issue($tenant, (int) $request->input('count'));
+
+        // Tell the tutor (app + web, no SMS)
+        TutorNotice::create([
+            'tenant_id' => $tenant->id,
+            'level' => TutorNotice::INFO,
+            'message' => 'Nexora ඔබට කාඩ්පත් '.$numbers->count().' ක් නිකුත් කළා ('.$numbers->first().' – '.$numbers->last().').',
+            'sent_by' => $request->user()->id,
+        ]);
 
         return response()->json([
             'numbers' => $numbers,

@@ -147,8 +147,9 @@ class StudentTest extends TestCase
         $id = $this->postJson('/api/v1/students', $this->quick())->json('data.id');
         $this->postJson('/api/v1/students', $this->quick(['card_number' => 'SA-1002', 'initial_name' => 'K. Silva', 'guardian_mobile' => '0711111111']));
 
-        // QR scan: old Nexora cards hold JSON
-        $this->getJson('/api/v1/students/card/'.urlencode('{"std_ID":"sa-1001"}'))
+        // QR scan: Nexora Tutor cards hold JSON; any other QR is not our card
+        $this->getJson('/api/v1/students/card/'.urlencode('{"std_ID":"SA-1001"}'))->assertNotFound();
+        $this->getJson('/api/v1/students/card/'.urlencode('{"name":"nexora_tutor","qr_code":"sa-1001"}'))
             ->assertOk()
             ->assertJsonPath('data.id', $id);
 

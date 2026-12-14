@@ -62,6 +62,12 @@ class AdminCardTest extends TestCase
             ->assertJsonPath('design.layout.qr.size', fn ($size) => (float) $size === 26.0)
             ->assertJsonPath('stats.free', 9);
 
+        // The tutor is told (app + web message, no SMS)
+        $notice = \App\Models\TutorNotice::query()->where('tenant_id', $tutor->id)->firstOrFail();
+        $this->assertStringContainsString('ST001 – ST009', $notice->message);
+        $this->assertSame('info', $notice->level);
+        $this->assertFalse($notice->sms_sent);
+
         // The next download starts after them: never the same card twice
         $second = $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 991])
             ->assertOk()
@@ -89,15 +95,28 @@ class AdminCardTest extends TestCase
         $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'ST']);
         $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 14]);
 
+        // ST001 given to a student; ST002 was given and then replaced (lost)
+        foreach (['ST001' => null, 'ST002' => now()] as $number => $disabled) {
+            $studentId = \Illuminate\Support\Facades\DB::table('students')->insertGetId([
+                'tenant_id' => $tutor->id, 'card_number' => $number, 'initial_name' => 'K. Perera',
+                'gender' => 'male', 'guardian_mobile' => '94771111111', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            IdCard::query()->withoutGlobalScope('tenant')->where('number', $number)
+                ->update(['student_id' => $studentId, 'disabled_at' => $disabled]);
+        }
+
         $this->app['auth']->forgetGuards();
         $this->withToken($teacher->createToken('app')->plainTextToken)->getJson('/api/v1/me')
-            ->assertJsonPath('tenant.card_stock.free', 14)
+            ->assertJsonPath('tenant.card_stock.issued', 14)
+            ->assertJsonPath('tenant.card_stock.given', 1)
+            ->assertJsonPath('tenant.card_stock.replaced', 1)
+            ->assertJsonPath('tenant.card_stock.free', 12)
             ->assertJsonPath('tenant.card_stock.low', true)
             ->assertJsonPath('tenant.card_stock.contact', '0768971213');
 
         $this->app['auth']->forgetGuards();
         $this->actingAs($teacher)->get('/students')->assertOk()
-            ->assertSee('14')
+            ->assertSee('12')
             ->assertSee('0768971213');
     }
 

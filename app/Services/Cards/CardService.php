@@ -104,14 +104,21 @@ class CardService
         return $tenant->card_prefix ? $this->number($tenant->card_prefix, $tenant->last_card_number + 1) : null;
     }
 
-    /** @return array{total: int, given: int, free: int, disabled: int, low: bool} */
+    /**
+     * Downloaded by Nexora = issued to the tutor.
+     *   given     a student has it (and it still works)
+     *   disabled  replaced (lost card)
+     *   free      in stock = issued - given - replaced
+     *
+     * @return array{total: int, given: int, free: int, disabled: int, low: bool}
+     */
     public function stats(Tenant $tenant): array
     {
         $row = $this->cards($tenant)->selectRaw('
             COUNT(*) as total,
             SUM(CASE WHEN student_id IS NOT NULL AND disabled_at IS NULL THEN 1 ELSE 0 END) as given,
             SUM(CASE WHEN disabled_at IS NOT NULL THEN 1 ELSE 0 END) as disabled,
-            SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL AND printed_at IS NOT NULL THEN 1 ELSE 0 END) as free
+            SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL THEN 1 ELSE 0 END) as free
         ')->first();
 
         $free = (int) $row->free;
@@ -145,8 +152,10 @@ class CardService
         $stats = $this->stats($tenant);
 
         return [
-            'free' => $stats['free'],
+            'issued' => $stats['total'],
             'given' => $stats['given'],
+            'free' => $stats['free'],
+            'replaced' => $stats['disabled'],
             'low' => $stats['low'],
             'low_limit' => self::LOW_STOCK,
             'contact' => config('services.nexora.contact_phone'),
