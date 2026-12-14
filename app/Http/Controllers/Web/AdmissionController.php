@@ -14,7 +14,7 @@ use Illuminate\View\View;
  *
  *   GET  /admissions          list + add
  *   POST /admissions
- *   PUT  /admissions/{id}     name, amount, active
+ *   PUT  /admissions/{id}     name, amount, type, active
  */
 class AdmissionController extends Controller
 {
@@ -32,6 +32,7 @@ class AdmissionController extends Controller
         Admission::create([
             'name' => trim($data['name']),
             'amount' => $data['amount'],
+            'type' => $data['type'] ?? Admission::NEW_STUDENT,
             'is_active' => true,
             'sort_order' => (int) Admission::query()->max('sort_order') + 1,
         ]);
@@ -47,6 +48,7 @@ class AdmissionController extends Controller
         $model->update([
             'name' => trim($data['name']),
             'amount' => $data['amount'],
+            'type' => $data['type'] ?? $model->type ?? Admission::NEW_STUDENT,
             'is_active' => $request->boolean('is_active'),
         ]);
 

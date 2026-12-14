@@ -353,6 +353,26 @@ class AdmissionTest extends TestCase
         $this->get('/unpaid-admissions/export?tab=unpaid&format=pdf')->assertOk()->assertSee('Admissions not paid');
     }
 
+    public function test_web_admission_type_new_student_or_card_replace(): void
+    {
+        $teacher = $this->teacher();
+        $this->actingAs($teacher);
+
+        $this->post('/admissions', ['name' => 'Register fee', 'amount' => 1000])->assertSessionHasNoErrors();
+        $this->post('/admissions', ['name' => 'Card replace fee', 'amount' => 300, 'type' => 'card_replace'])->assertSessionHasNoErrors();
+        $this->post('/admissions', ['name' => 'Bad', 'amount' => 1, 'type' => 'other'])->assertSessionHasErrorsIn('add', 'type');
+
+        $card = \App\Models\Admission::query()->withoutGlobalScope('tenant')->where('name', 'Card replace fee')->firstOrFail();
+        $this->assertSame('card_replace', $card->type);
+        $this->assertSame('new_student', \App\Models\Admission::query()->withoutGlobalScope('tenant')->where('name', 'Register fee')->value('type'));
+
+        $this->get('/admissions')->assertOk()->assertSee('New student')->assertSee('Card replace')->assertSee('Card replace fee');
+
+        // Change the type later
+        $this->put("/admissions/{$card->id}", ['name' => 'Card replace fee', 'amount' => 300, 'type' => 'new_student', 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->assertSame('new_student', $card->fresh()->type);
+    }
+
     private function student(User $teacher, string $card = 'SSM001'): Student
     {
         $id = DB::table('students')->insertGetId([
