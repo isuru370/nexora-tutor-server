@@ -82,7 +82,15 @@
                     <li>
                         <a href="{{ route('receipts.show', $r->id) }}"
                            @class(['rounded-lg px-2.5 py-1 font-mono text-xs font-semibold ring-1', 'bg-white ring-navy-100 hover:ring-brand-500' => ! $r->cancelled_at, 'bg-red-50 text-red-700 ring-red-200 line-through' => $r->cancelled_at])>
-                            {{ $r->receipt_no }} · {{ $rs($r->total) }}
+                            @php
+                                $kinds = $r->items->pluck('kind')->unique();
+                                $for = match (true) {
+                                    $kinds->contains(\App\Models\ReceiptItem::CARD_REPLACE) => 'Card replace',
+                                    $kinds->contains(\App\Models\ReceiptItem::CLASS_FEE) => 'Class fee',
+                                    default => 'Admission',
+                                };
+                            @endphp
+                            {{ $r->receipt_no }} · <span class="font-sans font-medium text-navy-500">{{ $for }}</span> · {{ $rs($r->total) }}
                         </a>
                     </li>
                 @endforeach

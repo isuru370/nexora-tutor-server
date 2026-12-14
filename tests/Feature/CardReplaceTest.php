@@ -116,6 +116,7 @@ class CardReplaceTest extends TestCase
         $response->assertRedirect("/receipts/{$receiptId}")
             ->assertSessionHas('status', 'S. Perera: new card ST002 (old card ST001 no longer works).');
         $this->get("/receipts/{$receiptId}")->assertSee('Card replace fee (ST002)');
+        $this->get("/students/{$studentId}")->assertSee('RCE-00001')->assertSee('Card replace');
 
         // Free: to the student
         $this->post('/cards/replace', [

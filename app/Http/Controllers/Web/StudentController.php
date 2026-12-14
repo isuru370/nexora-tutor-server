@@ -93,7 +93,7 @@ class StudentController extends Controller
         return view('students.show', [
             'student' => $model,
             'admissions' => app(\App\Services\Payments\ReceiptService::class)->admissionsFor($model),
-            'receipts' => \App\Models\Receipt::query()->where('student_id', $model->id)->latest('id')->limit(20)->get(),
+            'receipts' => \App\Models\Receipt::query()->with('items')->where('student_id', $model->id)->latest('id')->limit(20)->get(),
         ]);
     }
 
