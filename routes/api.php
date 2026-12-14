@@ -51,6 +51,7 @@ Route::prefix('v1')->group(function () {
             Route::put('me/settings', [ProfileController::class, 'settings']);
 
             // Admissions and receipts
+            Route::get('admissions/unpaid', [ReceiptController::class, 'unpaid']);
             Route::get('admissions', [AdmissionController::class, 'index']);
             Route::post('admissions', [AdmissionController::class, 'store']);
             Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission');

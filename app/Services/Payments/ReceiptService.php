@@ -232,6 +232,63 @@ class ReceiptService
         return $out;
     }
 
+    /**
+     * Students who still owe active "new student" admissions.
+     *
+     * @return array<int, array{student: Student, admissions: \Illuminate\Support\Collection<int, Admission>, total: float}>
+     */
+    public function unpaidAdmissions(?string $search = null, int $limit = 200): array
+    {
+        $admissions = Admission::query()
+            ->where('type', Admission::NEW_STUDENT)
+            ->where('is_active', true)
+            ->orderBy('sort_order')->orderBy('name')
+            ->get();
+
+        if ($admissions->isEmpty()) {
+            return [];
+        }
+
+        // student_id => [admission_id => true] (paid on a valid receipt)
+        $paid = [];
+        ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.kind', ReceiptItem::ADMISSION)
+            ->get(['receipt_items.student_id', 'receipt_items.admission_id'])
+            ->each(function ($row) use (&$paid) {
+                $paid[$row->student_id][$row->admission_id] = true;
+            });
+
+        $search = trim((string) $search);
+        $students = Student::query()
+            ->with('grade')
+            ->where('is_active', true)
+            ->when($search !== '', function ($q) use ($search) {
+                $card = \App\Support\CardNumber::normalize($search);
+                $q->where(fn ($w) => $w
+                    ->where('initial_name', 'like', '%'.$search.'%')
+                    ->orWhere('full_name', 'like', '%'.$search.'%')
+                    ->orWhere('card_number', $card ?? $search));
+            })
+            ->orderBy('initial_name')
+            ->get();
+
+        $out = [];
+        foreach ($students as $student) {
+            $owed = $admissions->reject(fn (Admission $a) => isset($paid[$student->id][$a->id]))->values();
+            if ($owed->isEmpty()) {
+                continue;
+            }
+            $out[] = ['student' => $student, 'admissions' => $owed, 'total' => (float) $owed->sum('amount')];
+            if (count($out) >= $limit) {
+                break;
+            }
+        }
+
+        return $out;
+    }
+
     /** Active admissions for a student, with what is already paid */
     public function admissionsFor(Student $student): array
     {

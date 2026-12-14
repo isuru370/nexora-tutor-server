@@ -31,6 +31,22 @@ class ReceiptController extends Controller
         return response()->json(['data' => $this->receipts->admissionsFor($model)]);
     }
 
+    /** GET /api/v1/admissions/unpaid?search=  students who still owe admissions */
+    public function unpaid(Request $request): JsonResponse
+    {
+        $rows = $this->receipts->unpaidAdmissions($request->string('search')->toString());
+
+        return response()->json([
+            'data' => array_map(fn (array $row) => [
+                'student' => (new \App\Http\Resources\StudentResource($row['student']))->resolve($request),
+                'admissions' => $row['admissions']->map->toApi()->values(),
+                'total' => $row['total'],
+            ], $rows),
+            'students' => count($rows),
+            'total' => array_sum(array_column($rows, 'total')),
+        ]);
+    }
+
     public function payAdmissions(Request $request): JsonResponse
     {
         $data = $request->validate([

@@ -231,6 +231,42 @@ class AdmissionTest extends TestCase
         $this->assertCount(1, $sms->sent);
     }
 
+    public function test_students_who_still_owe_admissions(): void
+    {
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+        [$fee, $card] = $this->admissions();
+        $this->postJson('/api/v1/admissions', ['name' => 'Card replace fee', 'amount' => 150, 'type' => 'card_replace']);
+
+        $kasun = $this->student($teacher, 'ST001');
+        $nimal = $this->student($teacher, 'ST002');
+        \Illuminate\Support\Facades\DB::table('students')->where('id', $nimal->id)->update(['initial_name' => 'N. Silva']);
+
+        // Kasun paid the admission fee, not the card fee; Nimal paid both
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $kasun->id, 'items' => [['admission_id' => $fee]],
+        ])->assertCreated();
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $nimal->id, 'items' => [['admission_id' => $fee], ['admission_id' => $card]],
+        ])->assertCreated();
+
+        $this->getJson('/api/v1/admissions/unpaid')
+            ->assertOk()
+            ->assertJsonPath('students', 1)
+            ->assertJsonPath('data.0.student.card_number', 'ST001')
+            ->assertJsonCount(1, 'data.0.admissions')
+            ->assertJsonPath('data.0.admissions.0.name', 'Card fee')
+            ->assertJsonPath('total', fn ($v) => (float) $v === 200.0);
+
+        // A cancelled receipt counts as not paid
+        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('student_id', $nimal->id)->update(['cancelled_at' => now()]);
+        $this->getJson('/api/v1/admissions/unpaid')->assertJsonPath('students', 2);
+
+        // Search by name or (scanned) card
+        $this->getJson('/api/v1/admissions/unpaid?search=silva')->assertJsonPath('students', 1)->assertJsonPath('data.0.student.card_number', 'ST002');
+        $this->getJson('/api/v1/admissions/unpaid?search='.urlencode('{"name":"nexora_tutor","qr_code":"st001"}'))->assertJsonPath('students', 1);
+    }
+
     private function teacher(string $mobile = '94771234567', string $name = 'Saman Sir Maths'): User
     {
         $tenant = Tenant::create(['name' => $name]);
