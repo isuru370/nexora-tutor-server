@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\SmsPaymentController;
 use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\AdmissionController;
+use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\CardReplaceController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\DashboardController;
@@ -60,6 +61,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:receipt')->name('sender.receipt');
 
         Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+        // QR attendance (camera or USB scanner)
+        Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('attendance/scan', [AttendanceController::class, 'scan'])->name('attendance.scan');
+        Route::post('attendance', [AttendanceController::class, 'store'])->name('attendance.store');
         Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 
