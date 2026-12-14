@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\ClassCategory;
 use App\Models\ClassSession;
 use App\Models\Enrollment;
+use App\Models\Expense;
 use App\Models\Receipt;
 use App\Models\ReceiptItem;
 use App\Models\Tenant;
@@ -51,7 +52,7 @@ class Reports
         $days = ClassSession::query()
             ->where('class_category_id', $category->id)
             ->where('status', '!=', ClassSession::CANCELLED)
-            ->whereBetween('date', [$start->toDateString(), $last])
+            ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $last)
             ->orderBy('date')->orderBy('start_time')
             ->get();
 
@@ -170,6 +171,9 @@ class Reports
     {
         $receipts = $this->receipts($from, $to);
         $byDay = $receipts->groupBy(fn ($r) => $r->paid_at->setTimezone(self::tz())->toDateString());
+        $spent = Expense::query()->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())
+            ->selectRaw('date, sum(amount) as total')->groupBy('date')->get()
+            ->mapWithKeys(fn ($e) => [substr((string) $e->getRawOriginal('date'), 0, 10) => (float) $e->total]);
 
         $rows = [];
         for ($d = $from; $d->lte($to); $d = $d->addDay()) {
@@ -180,6 +184,8 @@ class Reports
                 $row[$kind] = (float) $items->where('kind', $kind)->sum('amount');
             }
             $row['total'] = (float) $list->sum('total');
+            $row['expenses'] = (float) ($spent[$d->toDateString()] ?? 0);
+            $row['net'] = round($row['total'] - $row['expenses'], 2);
             $rows[] = $row;
         }
 
@@ -188,7 +194,8 @@ class Reports
         return [
             'rows' => $rows,
             'totals' => collect(array_keys(self::TYPES))->mapWithKeys(fn ($k) => [$k => (float) $rows->sum($k)])
-                ->put('receipts', $rows->sum('receipts'))->put('total', (float) $rows->sum('total'))->all(),
+                ->put('receipts', $rows->sum('receipts'))->put('total', (float) $rows->sum('total'))
+                ->put('expenses', (float) $rows->sum('expenses'))->put('net', round((float) $rows->sum('total') - (float) $rows->sum('expenses'), 2))->all(),
             'cancelled' => Receipt::query()->whereNotNull('cancelled_at')
                 ->where('paid_at', '>=', $from->startOfDay()->utc())->where('paid_at', '<', $to->addDay()->startOfDay()->utc())->count(),
         ];
@@ -220,7 +227,11 @@ class Reports
             ->map(fn ($list, $m) => ['name' => ClassFeeService::METHODS[$m] ?? $m, 'receipts' => $list->count(), 'total' => (float) $list->sum('total')])
             ->sortByDesc('total')->values();
 
-        return $daily + ['by_class' => $byClass, 'by_method' => $byMethod, 'month_label' => $from->format('F Y')];
+        $expenses = Expense::query()->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())->get()
+            ->groupBy('category')->map(fn ($list, $name) => ['name' => $name, 'count' => $list->count(), 'total' => (float) $list->sum('amount')])
+            ->sortByDesc('total')->values();
+
+        return $daily + ['by_class' => $byClass, 'by_method' => $byMethod, 'by_expense' => $expenses, 'month_label' => $from->format('F Y')];
     }
 
     // ------------------------------------------------------------------
@@ -233,7 +244,7 @@ class Reports
 
         $days = ClassSession::query()
             ->with('tutorClass:id,name', 'category:id,name')
-            ->whereBetween('date', [$from->toDateString(), $last])
+            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $last)
             ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
             ->orderBy('date')->orderBy('start_time')
             ->get();

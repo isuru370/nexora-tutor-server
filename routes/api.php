@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\ClassController;
 use App\Http\Controllers\Api\V1\ClassFeeController;
+use App\Http\Controllers\Api\V1\ExpenseController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -60,6 +61,10 @@ Route::prefix('v1')->group(function () {
             Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
             Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
             Route::post('receipts/class-fees', [ClassFeeController::class, 'pay']);
+            Route::get('expenses', [ExpenseController::class, 'index']);
+            Route::post('expenses', [ExpenseController::class, 'store']);
+            Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense');
+            Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->whereNumber('expense');
             Route::get('students/{student}/fees', [ClassFeeController::class, 'show'])->whereNumber('student');
             Route::post('students/{student}/tutes', [ClassFeeController::class, 'tute'])->whereNumber('student');
 

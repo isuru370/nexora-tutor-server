@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\ClassFeeController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\EnrollmentController;
+use App\Http\Controllers\Web\ExpenseController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\ReceiptController;
@@ -115,6 +116,12 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
         // Reports: class attendance & fees, monthly income, daily attendance, daily income
         Route::get('reports/{tab?}', [ReportController::class, 'show'])->whereIn('tab', array_keys(ReportController::TABS))->name('reports.show');
+
+        // Expenses (taken off the income in reports)
+        Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+        Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+        Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense')->name('expenses.update');
+        Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->whereNumber('expense')->name('expenses.destroy');
 
         // Class fees
         Route::get('payments', [ClassFeeController::class, 'index'])->name('payments.index');
