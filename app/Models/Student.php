@@ -51,6 +51,11 @@ class Student extends Model
         return $this->belongsTo(Grade::class);
     }
 
+    public function enrollments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
     public function photo(): HasOne
     {
         return $this->hasOne(StudentPhoto::class);

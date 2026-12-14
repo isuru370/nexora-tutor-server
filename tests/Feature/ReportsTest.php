@@ -93,6 +93,24 @@ class ReportsTest extends TestCase
         $this->get('/reports/daily-attendance?from=2027-01-01&to=2027-01-23')->assertSee('Sat, 23 Jan')->assertSee('25.0%');  // 3 of 12
         $this->at('2027-01-20 10:00');
 
+        // Class summary (January): 3 paying students x 2,600 expected, A paid
+        $this->get('/reports/summary?month=2027-01')->assertOk()
+            ->assertSee('Acc 2028 AL · Theory')->assertSee('7,800.00')->assertSee('2,600.00')->assertSee('5,200.00');
+        $this->get('/reports/summary?format=xlsx&month=2027-01')->assertOk();
+
+        // Fee dues: B and D owe January (A paid, C free card)
+        $this->get('/reports/dues')->assertOk()
+            ->assertSee('B. Silva')->assertSee('D. Bandara')->assertDontSee('A. Perera')->assertDontSee('C. Fernando')
+            ->assertSee('Rs. 5,200.00');
+        $this->get('/reports/dues?format=pdf')->assertOk()->assertSee('Fee dues');
+
+        // Students by class
+        $this->get('/reports/students')->assertOk()->assertSee('Acc 2028 AL · Theory')->assertSee('4 students')->assertSee('Free card');
+        $this->get('/reports/students?format=xlsx')->assertOk();
+
+        // The menu links the admission and card replace reports too
+        $this->get('/reports')->assertSee('Fee dues')->assertSee('Card replace')->assertSee('Admissions');
+
         // Daily income (date range)
         $this->get('/reports/daily-income?from=2027-01-01&to=2027-01-10')->assertOk()->assertSee('Tue, 5 Jan')->assertSee('2,600.00');
         $this->get('/reports/daily-income?format=pdf&from=2027-01-01&to=2027-01-10')->assertOk()->assertSee('Daily income - 1 Jan 2027 - 10 Jan 2027');

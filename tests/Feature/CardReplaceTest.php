@@ -132,7 +132,7 @@ class CardReplaceTest extends TestCase
 
         // Report: this month, 2 replaced (1 paid Rs. 150, 1 free)
         $this->get('/cards/report')->assertOk()
-            ->assertSee('Admission report')->assertSee('Not paid')
+            ->assertSee('Card replace report')->assertSee('Fee dues')
             ->assertSee('Cards replaced')->assertSee('Rs. 150.00')->assertSee('1 paid · 1 free')
             ->assertSee('Lost 1')->assertSee('Damaged 1');
         $this->get('/cards/report?month=2020-01')->assertSee('No cards replaced this month');

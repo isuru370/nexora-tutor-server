@@ -12,6 +12,12 @@
     @else
         <div class="rounded-3xl bg-white p-10 text-center ring-1 ring-navy-100"><p class="font-semibold">No classes yet</p></div>
     @endif
+@elseif ($tab === 'summary')
+    @include('reports._summary')
+@elseif ($tab === 'dues')
+    @include('reports._dues')
+@elseif ($tab === 'students')
+    @include('reports._students')
 @elseif ($tab === 'daily-attendance')
     @include('reports._daily_attendance')
 @else

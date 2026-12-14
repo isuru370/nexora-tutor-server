@@ -4,7 +4,6 @@
     $tabs = [
         'paid' => ['Paid', route('unpaid.index', $q + ['tab' => 'paid']), $counts['paid'] ?? null],
         'unpaid' => ['Not paid', route('unpaid.index', $q + ['tab' => 'unpaid']), $counts['unpaid'] ?? null],
-        'cards' => ['Card replace', route('cards.report', $q), $counts['cards'] ?? null],
     ];
 @endphp
 <div class="inline-flex flex-wrap rounded-2xl bg-white p-1 shadow-soft ring-1 ring-navy-100/70">

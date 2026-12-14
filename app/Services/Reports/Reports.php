@@ -299,4 +299,120 @@ class Reports
             'percent' => $in > 0 ? round($held->sum('came') / $in * 100, 1) : 0.0,
         ];
     }
+
+    // ------------------------------------------------------------------
+    // Fee dues: everyone who owes class fees up to this month
+    // ------------------------------------------------------------------
+
+    public function feeDues(?int $classId = null): array
+    {
+        $fees = app(ClassFeeService::class);
+        $students = \App\Models\Student::query()
+            ->where('is_active', true)
+            ->whereHas('enrollments', fn ($q) => $q->where('is_active', true)->where('free_card', false)
+                ->when($classId, fn ($w) => $w->where('tutor_class_id', $classId)))
+            ->orderBy('initial_name')
+            ->get();
+
+        $rows = [];
+        foreach ($students as $student) {
+            foreach ($fees->status($student) as $c) {
+                if ($c['free_card'] || $c['due'] === 0 || ($classId && $c['class_id'] !== $classId)) {
+                    continue;
+                }
+                $due = $c['fee_type'] === 'monthly'
+                    ? collect($c['months'])->where('status', 'due')->map(fn ($m) => CarbonImmutable::createFromFormat('Y-m-d', $m['month'].'-01')->format('M Y'))
+                    : collect($c['days'])->where('status', 'due')->map(fn ($d) => CarbonImmutable::parse($d['date'])->format('j M'));
+                $rows[] = [
+                    'student' => $student,
+                    'class' => $c['class_name'].' · '.$c['category_name'],
+                    'per_class' => $c['fee_type'] !== 'monthly',
+                    'items' => $due->values()->all(),
+                    'count' => $c['due'],
+                    'amount' => (float) $c['due_total'],
+                ];
+            }
+        }
+
+        $rows = collect($rows)->sortByDesc('amount')->values();
+
+        return [
+            'rows' => $rows,
+            'students' => $rows->pluck('student.id')->unique()->count(),
+            'total' => (float) $rows->sum('amount'),
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Class summary: one month, every class category
+    // ------------------------------------------------------------------
+
+    public function classSummary(string $month): array
+    {
+        $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
+        $end = $start->endOfMonth();
+
+        $rows = ClassCategory::query()->with('tutorClass:id,name')->get()
+            ->sortBy(fn ($c) => ($c->tutorClass->name ?? '').' '.$c->name)
+            ->map(function (ClassCategory $cat) use ($month, $start, $end) {
+                $data = $this->classMonth($cat->id, $month);
+                $rows = $data['rows'];
+
+                $enrollments = Enrollment::query()->where('class_category_id', $cat->id)->where('enrollments.is_active', true)
+                    ->where('created_at', '<=', $end->utc())->with('feeOption')->get();
+                $payers = $enrollments->where('free_card', false);
+
+                // Expected: monthly = every paying student's fee (not "no attendance");
+                // per class = every day a paying student came
+                $expected = $data['monthly']
+                    ? (float) $payers->filter(fn ($e) => ($rows->firstWhere('student_id', $e->student_id)['status'] ?? '') !== 'no_attendance')
+                        ->sum(fn ($e) => (float) ($e->feeOption?->amount ?? 0))
+                    : (float) $payers->sum(fn ($e) => ($rows->firstWhere('student_id', $e->student_id)['came'] ?? 0) * (float) ($e->feeOption?->amount ?? 0));
+
+                return [
+                    'category' => $cat,
+                    'name' => ($cat->tutorClass->name ?? '').' · '.$cat->name,
+                    'monthly' => $data['monthly'],
+                    'students' => $enrollments->count(),
+                    'free' => $enrollments->where('free_card', true)->count(),
+                    'days' => $data['days']->count(),
+                    'percent' => $data['percent'],
+                    'paid' => $data['counts']['paid'] ?? 0,
+                    'expected' => $expected,
+                    'collected' => $data['collected'],
+                    'due' => max(0, $expected - $data['collected']),
+                ];
+            })->values();
+
+        return [
+            'rows' => $rows,
+            'students' => $rows->sum('students'),
+            'expected' => (float) $rows->sum('expected'),
+            'collected' => (float) $rows->sum('collected'),
+            'due' => (float) $rows->sum('due'),
+            'percent' => $rows->where('days', '>', 0)->avg('percent') ?? 0.0,
+            'month_label' => $start->format('F Y'),
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Students by class
+    // ------------------------------------------------------------------
+
+    public function studentsByClass(?int $classId = null): Collection
+    {
+        return Enrollment::query()
+            ->where('enrollments.is_active', true)
+            ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
+            ->with('student.grade', 'feeOption', 'tutorClass:id,name', 'category:id,name')
+            ->get()
+            ->filter(fn ($e) => $e->student && $e->student->is_active)
+            ->groupBy('class_category_id')
+            ->map(fn ($list) => [
+                'name' => $list->first()->tutorClass?->name.' · '.$list->first()->category?->name,
+                'students' => $list->sortBy(fn ($e) => $e->student->initial_name)->values(),
+            ])
+            ->sortBy('name')
+            ->values();
+    }
 }

@@ -6,6 +6,8 @@
         'income' => ['month' => $f['month']],
         'daily-attendance' => ['from' => $f['from']->toDateString(), 'to' => $f['to']->toDateString(), 'class' => $f['class']],
         'daily-income' => ['from' => $f['from']->toDateString(), 'to' => $f['to']->toDateString()],
+        'summary' => ['month' => $f['month']],
+        'dues', 'students' => ['class' => $f['class']],
     });
 @endphp
 
@@ -20,16 +22,11 @@
         </div>
     </div>
 
-    {{-- Tabs --}}
-    <div class="mt-6 inline-flex flex-wrap rounded-2xl bg-white p-1 shadow-soft ring-1 ring-navy-100/70">
-        @foreach ($tabs as $key => $label)
-            <a href="{{ route('reports.show', $key) }}" @class(['rounded-xl px-4 py-2 text-sm font-semibold transition', 'bg-navy-900 text-white' => $tab === $key, 'text-navy-500 hover:text-navy-900' => $tab !== $key])>{{ $label }}</a>
-        @endforeach
-    </div>
+    @include('reports._menu', ['active' => $tab])
 
     {{-- Filters --}}
     <form method="GET" action="{{ route('reports.show', $tab) }}" class="panel mt-4 flex flex-wrap items-center gap-3 p-3">
-        @if (in_array($tab, ['class', 'income'], true))
+        @if (in_array($tab, ['class', 'income', 'summary'], true))
             <select name="month" onchange="this.form.submit()" class="{{ $select }}">
                 @foreach ($months as $value => $label)
                     <option value="{{ $value }}" @selected($f['month'] === $value)>{{ $label }}</option>
@@ -40,6 +37,14 @@
             <select name="category" onchange="this.form.submit()" class="{{ $select }} min-w-60">
                 @foreach ($categories as $c)
                     <option value="{{ $c->id }}" @selected($f['category'] === $c->id)>{{ $c->tutorClass?->name }} · {{ $c->name }}</option>
+                @endforeach
+            </select>
+        @endif
+        @if (in_array($tab, ['dues', 'students'], true))
+            <select name="class" onchange="this.form.submit()" class="{{ $select }}">
+                <option value="">All classes</option>
+                @foreach ($classes as $c)
+                    <option value="{{ $c->id }}" @selected($f['class'] === $c->id)>{{ $c->name }}</option>
                 @endforeach
             </select>
         @endif

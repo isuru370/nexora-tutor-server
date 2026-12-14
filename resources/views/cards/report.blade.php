@@ -5,10 +5,10 @@
     $reasons = ['lost' => ['Lost', '🔍'], 'damaged' => ['Damaged', '💔'], 'stolen' => ['Stolen', '🚨'], 'other' => ['Other', '✏️']];
 @endphp
 
-<x-layouts.app title="Admission report · Card replace · Nexora Tutor">
+<x-layouts.app title="Card replace report · Nexora Tutor">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight">Admission report</h1>
+            <h1 class="text-2xl font-bold tracking-tight">Card replace report</h1>
             <p class="mt-1 text-navy-500">{{ $month ? \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') : 'All months' }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -16,6 +16,8 @@
             <a href="{{ route('cards.replace') }}" class="btn-dark">Replace a card</a>
         </div>
     </div>
+
+        @include('reports._menu', ['active' => 'cards.report'])
 
     <form method="GET" class="panel mt-6 flex flex-wrap items-center gap-3 p-3">
         <select name="month" onchange="this.form.submit()" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
@@ -30,11 +32,6 @@
             <svg class="absolute top-2.5 left-3 h-5 w-5 text-navy-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15z"/></svg>
         </div>
     </form>
-
-    {{-- Tabs --}}
-    <div class="mt-4">
-        @include('unpaid._tabs', ['tab' => 'cards', 'counts' => ['cards' => $count]])
-    </div>
 
     {{-- Totals --}}
     <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

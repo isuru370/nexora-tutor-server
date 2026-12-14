@@ -26,6 +26,8 @@
             </div>
         </div>
 
+        @include('reports._menu', ['active' => 'unpaid.index'])
+
         {{-- Filters --}}
         <form method="GET" class="panel mt-6 flex flex-wrap items-center gap-3 p-3">
             <input type="hidden" name="tab" value="{{ $tab }}">

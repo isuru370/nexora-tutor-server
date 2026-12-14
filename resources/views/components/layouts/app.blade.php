@@ -12,17 +12,18 @@
             ['payments.index', 'payments.*', 'Class fees', 'M3 7h18v10H3zM7 12h.01M17 12h.01M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z'],
             ['schedule.index', 'schedule.*', 'Schedule', 'M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z'],
         ],
-        'Teaching' => [
-            ['classes.index', 'classes.*', 'Classes', 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
+        'Students & classes' => [
             ['students.index', ['students.*', 'enrollments.create'], 'Students', 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 20a8 8 0 0 1 16 0'],
             ['enrollments.quick', 'enrollments.quick', 'Add to class', 'M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6'],
-            ['expenses.index', 'expenses.*', 'Expenses', 'M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
-            ['reports.show', 'reports.*', 'Reports', 'M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6'],
-            ['receipts.index', ['receipts.index', 'receipts.show'], 'Receipts', 'M9 14l2 2 4-4M7 3h10l2 3v15l-3-2-2 2-2-2-2 2-2-2-3 2V6z'],
-            ['unpaid.index', ['unpaid.*', 'cards.report*'], 'Admission report', 'M12 8v4l2.5 2.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
+            ['classes.index', 'classes.*', 'Classes', 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
             ['cards.replace', ['cards.replace', 'cards.replace.*'], 'Replace card', 'M3 6h18v12H3zM3 10h18M7 15h3'],
         ],
-        'Account' => [
+        'Money' => [
+            ['receipts.index', ['receipts.index', 'receipts.show'], 'Receipts', 'M9 14l2 2 4-4M7 3h10l2 3v15l-3-2-2 2-2-2-2 2-2-2-3 2V6z'],
+            ['expenses.index', 'expenses.*', 'Expenses', 'M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+            ['reports.show', ['reports.*', 'unpaid.*', 'cards.report*'], 'Reports', 'M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6'],
+        ],
+        'Settings' => [
             ['profile.edit', 'profile.*', 'My profile', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
             ['admissions.index', 'admissions.*', 'Admissions', 'M9 14l2 2 4-4M7 3h10l2 3v15l-3-2-2 2-2-2-2 2-2-2-3 2V6z'],
             ['settings.edit', 'settings.*', 'Settings', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.7H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10.3 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
@@ -76,11 +77,11 @@
         {{-- Menu --}}
         <nav class="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
             @foreach ($groups as $group => $items)
-                @continue($user->isSuperAdmin() && $group !== 'Account')
+                @continue($user->isSuperAdmin() && $group !== 'Settings')
                 <p class="px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/35">{{ $group }}</p>
                 @foreach ($items as [$route, $pattern, $label, $icon])
                     @continue(! \Illuminate\Support\Facades\Route::has($route))
-                    @continue($group !== 'Account' && ! $canTeach)
+                    @continue($group !== 'Settings' && ! $canTeach)
                     @continue($user->isSuperAdmin() && $route !== 'profile.edit')
                     @continue(in_array($route, ['admissions.index', 'settings.edit'], true) && ! $canTeach)
                     @php $active = request()->routeIs(...(array) $pattern); @endphp

@@ -23,10 +23,35 @@ class ReportController extends Controller
 {
     public const TABS = [
         'class' => 'Class attendance & fees',
-        'income' => 'Monthly income',
+        'summary' => 'Class summary',
         'daily-attendance' => 'Daily attendance',
+        'income' => 'Monthly income',
         'daily-income' => 'Daily income',
+        'dues' => 'Fee dues',
+        'students' => 'Students by class',
     ];
+
+    /** Reports menu: group => [tab / route => label] (admission + card pages are their own controllers) */
+    public static function menu(): array
+    {
+        return [
+            'Attendance' => [
+                ['reports.show', 'class', 'Class attendance & fees'],
+                ['reports.show', 'summary', 'Class summary'],
+                ['reports.show', 'daily-attendance', 'Daily attendance'],
+            ],
+            'Money' => [
+                ['reports.show', 'income', 'Monthly income'],
+                ['reports.show', 'daily-income', 'Daily income'],
+                ['reports.show', 'dues', 'Fee dues'],
+                ['unpaid.index', null, 'Admissions'],
+                ['cards.report', null, 'Card replace'],
+            ],
+            'Students' => [
+                ['reports.show', 'students', 'Students by class'],
+            ],
+        ];
+    }
 
     public function __construct(private Reports $reports) {}
 
@@ -40,11 +65,14 @@ class ReportController extends Controller
             'income' => $this->reports->monthlyIncome($f['month']),
             'daily-attendance' => $this->reports->dailyAttendance($f['from'], $f['to'], $f['class']),
             'daily-income' => $this->reports->dailyIncome($f['from'], $f['to']),
+            'summary' => $this->reports->classSummary($f['month']),
+            'dues' => $this->reports->feeDues($f['class']),
+            'students' => $this->reports->studentsByClass($f['class']),
         };
 
         $title = $this->title($tab, $f, $data);
 
-        if ($request->input('format') === 'xlsx' && $data) {
+        if ($request->input('format') === 'xlsx' && $data !== null) {
             return $this->excel($request, $tab, $title, $data);
         }
 
@@ -106,11 +134,54 @@ class ReportController extends Controller
             'income' => 'Monthly income - '.$month,
             'daily-attendance' => 'Daily attendance - '.$range,
             'daily-income' => 'Daily income - '.$range,
+            'summary' => 'Class summary - '.$month,
+            'dues' => 'Fee dues - '.now(Reports::tz())->format('j M Y').$this->className($f['class']),
+            'students' => 'Students by class'.$this->className($f['class']),
         };
     }
 
-    private function excel(Request $request, string $tab, string $title, array $data)
+    private function className(?int $id): string
     {
+        return $id ? ' - '.(TutorClass::query()->find($id)?->name ?? '') : '';
+    }
+
+    private function excel(Request $request, string $tab, string $title, $data)
+    {
+        $phone = fn ($m) => $m ? \App\Support\Phone::display($m) : null;
+
+        if ($tab === 'summary') {
+            $rows = $data['rows']->map(fn ($r) => [
+                $r['name'], $r['monthly'] ? 'Monthly' : 'Per class', $r['students'], $r['free'], $r['days'], $r['percent'].'%',
+                $r['paid'], (float) $r['expected'], (float) $r['collected'], (float) $r['due'],
+            ])->all();
+            $rows[] = ['Total', null, $data['students'], null, null, null, null, $data['expected'], $data['collected'], $data['due']];
+
+            return Export::respond($request, $title, ['Class', 'Fee type', 'Students', 'Free cards', 'Class days', 'Attendance', 'Paid', 'Expected (Rs.)', 'Collected (Rs.)', 'Due (Rs.)'], $rows, [32, 10, 9, 9, 9, 10, 7, 14, 14, 12], wide: true);
+        }
+
+        if ($tab === 'dues') {
+            $rows = $data['rows']->map(fn ($r) => [
+                $r['student']->card_number, $r['student']->initial_name, $phone($r['student']->guardian_mobile), $r['class'],
+                implode(', ', $r['items']), $r['count'], (float) $r['amount'],
+            ])->all();
+
+            return Export::respond($request, $title, ['Card', 'Student', 'Parent mobile', 'Class', 'Not paid', 'Count', 'Amount (Rs.)'], $rows, [10, 24, 15, 30, 40, 7, 14], (float) $data['total'], wide: true);
+        }
+
+        if ($tab === 'students') {
+            $rows = [];
+            foreach ($data as $group) {
+                foreach ($group['students'] as $i => $e) {
+                    $rows[] = [$group['name'], $i + 1, $e->student->card_number, $e->student->initial_name, $e->student->grade?->name,
+                        $phone($e->student->guardian_mobile), $phone($e->student->whatsapp_mobile),
+                        $e->free_card ? 'Free card' : ($e->feeOption?->name.' Rs. '.number_format((float) $e->feeOption?->amount, 2)),
+                        $e->created_at?->setTimezone(Reports::tz())->format('Y-m-d')];
+                }
+            }
+
+            return Export::respond($request, $title, ['Class', '#', 'Card', 'Student', 'Grade', 'Parent mobile', 'WhatsApp', 'Fee', 'Joined'], $rows, [30, 5, 10, 24, 7, 15, 15, 22, 12], wide: true);
+        }
+
         $rs = fn ($v) => (float) $v;
 
         if ($tab === 'class') {

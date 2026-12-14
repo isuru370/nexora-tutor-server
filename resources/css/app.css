@@ -74,3 +74,6 @@
         @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
     }
 }
+
+/* A little smaller everywhere (rem based: 15px instead of 16px) */
+html { font-size: 15px; }
