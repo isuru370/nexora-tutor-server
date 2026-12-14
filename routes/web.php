@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\ReceiptController;
 use App\Http\Controllers\Web\ScheduleController;
+use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SmsSenderController;
 use App\Http\Controllers\Web\StudentController;
 use Illuminate\Support\Facades\Route;
@@ -59,6 +60,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:receipt')->name('sender.receipt');
 
         Route::get('dashboard', DashboardController::class)->name('dashboard');
+        Route::get('settings', [SettingsController::class, 'edit'])->name('settings.edit');
+        Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
 
         // Schedule (class days): today and later can change
         Route::get('schedule', [ScheduleController::class, 'index'])->name('schedule.index');

@@ -137,27 +137,8 @@ class ProfileController extends Controller
     public function settings(Request $request): JsonResponse
     {
         abort_unless($request->user()->isOwner(), 403);
-        $data = $request->validate([
-            'print_receipts' => ['sometimes', 'boolean'],
-            'sms_receipts' => ['sometimes', 'boolean'],
-            'sms_attendance' => ['sometimes', 'boolean'],
-            'sms_schedule' => ['sometimes', 'boolean'],
-            'sms_class_fee' => ['sometimes', 'boolean'],
-            'attendance_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
-            'attendance_after_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
-            'attendance_no_time_limit' => ['sometimes', 'boolean'],
-        ]);
-
-        $tenant = $request->user()->tenant;
-
-        // SMS go only in the tutor's own approved sender ID
-        foreach (['sms_receipts', 'sms_attendance', 'sms_schedule', 'sms_class_fee'] as $key) {
-            if (! empty($data[$key]) && ! $tenant->canSendSms()) {
-                throw \Illuminate\Validation\ValidationException::withMessages([$key => 'You need an approved SMS Sender ID first.']);
-            }
-        }
-
-        $tenant->forceFill($data)->save();
+        $data = $request->validate(\App\Services\Profile\TutorSettings::RULES);
+        \App\Services\Profile\TutorSettings::save($request->user()->tenant, $data);
 
         return $this->payload($request->user());
     }
