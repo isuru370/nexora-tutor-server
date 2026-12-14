@@ -133,7 +133,8 @@
                                         </div>
                                         <div class="flex shrink-0 gap-1">
                                             @if ($s->is_extra) <span class="chip bg-violet-50 text-violet-700">Extra</span> @endif
-                                            @if ($cancelled) <span class="chip bg-red-50 text-red-700">Cancelled</span> @endif
+                                            @if ($cancelled) <span class="chip bg-red-50 text-red-700">{{ $s->auto_cancelled ? 'No attendance' : 'Cancelled' }}</span> @endif
+                                            @if ($s->status === \App\Models\ClassSession::COMPLETED) <span class="chip bg-emerald-50 text-emerald-700">Completed</span> @endif
                                         </div>
                                     </div>
 
@@ -149,7 +150,7 @@
                                             </span>
                                         @endif
                                     </div>
-                                    @if ($s->note)
+                                    @if ($s->note && ! $s->auto_cancelled)
                                         <p @class(['mt-2 text-sm', 'text-red-700' => $cancelled, 'text-navy-500' => ! $cancelled])>{{ $s->note }}</p>
                                     @endif
 

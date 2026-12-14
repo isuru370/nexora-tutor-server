@@ -93,7 +93,7 @@ class AttendanceService
             ->orderBy('start_time')
             ->get();
 
-        if ($sessions->where('status', ClassSession::SCHEDULED)->isEmpty()) {
+        if ($sessions->where('status', '!=', ClassSession::CANCELLED)->isEmpty()) {
             throw ValidationException::withMessages(['card' => $sessions->isEmpty()
                 ? $student->initial_name.' has no class today.'
                 : $student->initial_name."'s class today is cancelled."]);
@@ -106,7 +106,7 @@ class AttendanceService
             ->whereIn('class_session_id', $sessions->pluck('id'))
             ->pluck('marked_at', 'class_session_id');
 
-        $classes = $sessions->where('status', ClassSession::SCHEDULED)->map(function (ClassSession $s) use ($enrollments, $tenant, $now, $marked, $student) {
+        $classes = $sessions->where('status', '!=', ClassSession::CANCELLED)->map(function (ClassSession $s) use ($enrollments, $tenant, $now, $marked, $student) {
             $enrollment = $enrollments->get($s->class_category_id);
 
             return [
@@ -158,7 +158,9 @@ class AttendanceService
             throw ValidationException::withMessages(['class_session_id' => 'There is no class on that day.']);
         }
 
-        if ($session->status === ClassSession::CANCELLED) {
+        // Cancelled by the tutor: no. Closed by itself with no attendance: a late
+        // attendance (phone synced) is taken and the day becomes completed.
+        if ($session->status === ClassSession::CANCELLED && ! $session->auto_cancelled) {
             throw ValidationException::withMessages(['class_session_id' => 'This class day is cancelled.']);
         }
 
@@ -197,6 +199,9 @@ class AttendanceService
             'offline' => $offline,
             'marked_by' => $by?->id,
         ]);
+        if ($session->auto_cancelled) {
+            app(\App\Services\Schedule\CloseClassDays::class)->close($session, true);
+        }
         $attendance->load('session.tutorClass', 'session.category');
 
         $this->smsParent($tenant, $student, $attendance);

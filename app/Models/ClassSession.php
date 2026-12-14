@@ -14,6 +14,12 @@ class ClassSession extends Model
     public const SCHEDULED = 'scheduled';
     public const CANCELLED = 'cancelled';
 
+    /** Closed by itself 2 hours after the class with attendance */
+    public const COMPLETED = 'completed';
+
+    /** Hours after the end before a day closes by itself */
+    public const CLOSE_AFTER_HOURS = 2;
+
     protected $fillable = [
         'tutor_class_id',
         'class_category_id',
@@ -26,6 +32,8 @@ class ClassSession extends Model
         'note',
         'is_extra',
         'cancelled_at',
+        'completed_at',
+        'auto_cancelled',
     ];
 
     protected function casts(): array
@@ -34,6 +42,8 @@ class ClassSession extends Model
             'date' => 'date',
             'is_extra' => 'boolean',
             'cancelled_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'auto_cancelled' => 'boolean',
         ];
     }
 
@@ -51,6 +61,11 @@ class ClassSession extends Model
     /** Today or later: can be edited / cancelled */
     public function isEditable(): bool
     {
+        // A closed day (completed / cancelled with no attendance) stays as it is
+        if ($this->status === self::COMPLETED || $this->auto_cancelled) {
+            return false;
+        }
+
         return $this->date->toDateString() >= self::today();
     }
 
@@ -69,6 +84,7 @@ class ClassSession extends Model
             'status' => $this->status,
             'note' => $this->note,
             'is_extra' => $this->is_extra,
+            'auto_cancelled' => (bool) $this->auto_cancelled,
             'editable' => $this->isEditable(),
         ];
     }

@@ -116,8 +116,8 @@
                                     @php
                                         [$chip, $chipClass] = match ($state) {
                                             'live' => ['Now', 'bg-emerald-50 text-emerald-700'],
-                                            'done' => ['Finished', 'bg-navy-50 text-navy-500'],
-                                            'cancelled' => ['Cancelled', 'bg-red-50 text-red-700'],
+                                            'done' => $s->status === \App\Models\ClassSession::COMPLETED ? ['Completed', 'bg-emerald-50 text-emerald-700'] : ['Finished', 'bg-navy-50 text-navy-500'],
+                                            'cancelled' => $s->auto_cancelled ? ['No attendance', 'bg-red-50 text-red-700'] : ['Cancelled', 'bg-red-50 text-red-700'],
                                             default => ['Later', 'bg-brand-50 text-brand-700'],
                                         };
                                     @endphp
