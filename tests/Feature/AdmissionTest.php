@@ -174,15 +174,16 @@ class AdmissionTest extends TestCase
             ->assertSee('Add to class');
         $this->postJson("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid(), 'admission_ids' => []])
             ->assertOk()->assertJsonPath('receipt', null);
+        // Admission is paid only once: the other admission is refused
         $this->postJson("/students/{$student->id}/admissions", ['client_uuid' => (string) Str::uuid(), 'admission_ids' => [$ids[1]]])
-            ->assertOk()
-            ->assertJsonPath('receipt.receipt_no', 'RCE-00002')
-            ->assertJsonPath('html', fn ($html) => str_contains($html, 'RCE-00002') && str_contains($html, 'Card fee'));
-        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('receipt_no', 'RCE-00002')->firstOrFail()
-            ->forceFill(['cancelled_at' => now(), 'cancel_reason' => 'test'])->save();
+            ->assertStatus(422)->assertJsonValidationErrors('items');
 
-        // Card fee can be paid later
-        $this->get("/students/{$student->id}")->assertSee('Paid · RCE-00001')->assertSee('Not paid');
+        // Paid: no more "Pay admission", only the paid one shows
+        $this->get("/students/{$student->id}")->assertSee('Paid · RCE-00001')->assertDontSee('Not paid')->assertDontSee('Pay admission');
+
+        // A new student (not paid yet) still sees both
+        $other = $this->student($teacher, 'SSM002');
+        $this->get("/students/{$other->id}")->assertSee('Pay admission')->assertSee('Not paid');
 
         // Turn the card fee off: it no longer shows
         $this->put("/admissions/{$ids[1]}", ['name' => 'Card fee', 'amount' => 200])->assertSessionHasNoErrors();
@@ -223,10 +224,15 @@ class AdmissionTest extends TestCase
         $this->assertStringContainsString('RCE-00001', $sms->sent[0]['message']);
         $this->assertSame('SamanMaths', $sms->sent[0]['sender']);
 
+        // Admission is paid once: refused (online)
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+        ])->assertStatus(422)->assertJsonPath('errors.items.0', 'S. Perera already paid the admission (RCE-00001). Admission is paid only once.');
+
         // SMS off: nothing sent
         $this->putJson('/api/v1/me/settings', ['sms_receipts' => false])->assertOk();
         $this->postJson('/api/v1/receipts/admissions', [
-            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $this->student($teacher, 'ST009')->id, 'items' => [['admission_id' => $fee]],
         ])->assertCreated()->assertJsonPath('data.sms_status', null);
         $this->assertCount(1, $sms->sent);
     }
@@ -252,6 +258,11 @@ class AdmissionTest extends TestCase
         $this->postJson('/api/v1/receipts/admissions', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $suni->id, 'items' => [['admission_id' => $offer]],
         ])->assertCreated();
+
+        // Darshani paid the normal fee: the offer cannot be paid as well
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $darshani->id, 'items' => [['admission_id' => $offer]],
+        ])->assertStatus(422)->assertJsonValidationErrors('items');
 
         $this->getJson('/api/v1/admissions/unpaid')
             ->assertOk()

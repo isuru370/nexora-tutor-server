@@ -80,6 +80,16 @@ class ReceiptService
             ];
         }
 
+        // Admission is paid once (normal fee OR an offer). After that only a
+        // card replace fee is paid. Offline the phone cannot know: it is
+        // saved (the money was taken) and shown as a Duplicate to check.
+        if ($offlineNo === null && $admissions->contains('type', Admission::NEW_STUDENT)
+            && ($paidOn = $this->admissionReceiptNo($student))) {
+            throw ValidationException::withMessages([
+                'items' => $student->initial_name.' already paid the admission ('.$paidOn.'). Admission is paid only once.',
+            ]);
+        }
+
         $receipt = $this->create($student, array_values($lines), $clientUuid, $by, $offlineNo, $paidAt);
         $this->smsParent($receipt);
 
@@ -312,6 +322,20 @@ class ReceiptService
             ])
             ->values()
             ->all();
+    }
+
+    /** The receipt number of the student's admission (any new student admission), or null */
+    public function admissionReceiptNo(Student $student): ?string
+    {
+        return ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->join('admissions', 'admissions.id', '=', 'receipt_items.admission_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.student_id', $student->id)
+            ->where('receipt_items.kind', ReceiptItem::ADMISSION)
+            ->where('admissions.type', Admission::NEW_STUDENT)
+            ->orderBy('receipts.id')
+            ->value('receipts.receipt_no');
     }
 
     /** What the app / web shows and prints */

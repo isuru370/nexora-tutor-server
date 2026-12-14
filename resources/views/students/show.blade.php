@@ -46,13 +46,16 @@
 
     {{-- Admissions: paid / not paid, pay now or later --}}
     @php
-        $unpaid = collect($admissions)->where('paid', false)->where('is_active', true)->values();
+        // Admission is paid once: normal fee OR an offer. After that, nothing more to pay.
+        $paidAdmission = collect($admissions)->firstWhere('paid', true);
+        $unpaid = $paidAdmission ? collect() : collect($admissions)->where('paid', false)->where('is_active', true)->values();
+        $admissions = $paidAdmission ? collect($admissions)->where('paid', true)->values()->all() : $admissions;
         $rs = fn ($v) => 'Rs. '.number_format((float) $v, 2);
     @endphp
     <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100"
              x-data="{ open: @js(request()->boolean('admission') && $unpaid->isNotEmpty()) }">
         <div class="flex items-center justify-between gap-3">
-            <h2 class="font-semibold">Admissions</h2>
+            <h2 class="font-semibold">Admission</h2>
             @if ($unpaid->isNotEmpty())
                 <button type="button" @click="open = true" class="rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700">Pay admission</button>
             @endif
@@ -74,6 +77,11 @@
                 @endforeach
             </ul>
         @endif
+
+        @if ($paidAdmission)
+            <p class="mt-1 text-xs text-navy-500">Admission is paid only once. A new card fee is paid in Replace card.</p>
+        @endif
+        @error('items') <p class="mt-2 text-sm font-medium text-red-600">{{ $message }}</p> @enderror
 
         @if ($receipts->isNotEmpty())
             <h3 class="mt-5 text-sm font-semibold text-navy-500">Receipts</h3>
