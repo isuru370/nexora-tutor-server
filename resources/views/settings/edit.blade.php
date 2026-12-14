@@ -165,6 +165,31 @@
             @endunless
         </form>
 
+        {{-- ---------- Class fees ---------- --}}
+        <form method="POST" action="{{ route('settings.update') }}" class="panel p-6">
+            @csrf
+            @method('PUT')
+            <div class="flex items-center gap-3">
+                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 12h.01M17 12h.01M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg>
+                </span>
+                <div>
+                    <h2 class="font-semibold">Class fees</h2>
+                    <p class="text-xs text-navy-500">Monthly classes.</p>
+                </div>
+            </div>
+            <div class="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
+                <span>
+                    <span class="block font-semibold">No attendance, no fee</span>
+                    <span class="text-sm text-navy-500">A past month the student never came is not counted as unpaid.</span>
+                </span>
+                <button name="payment_no_attendance" value="{{ $tenant->payment_no_attendance ? 0 : 1 }}" role="switch" aria-checked="{{ $tenant->payment_no_attendance ? 'true' : 'false' }}"
+                        @class(['relative h-7 w-12 shrink-0 rounded-full transition', 'bg-brand-600' => $tenant->payment_no_attendance, 'bg-navy-100' => ! $tenant->payment_no_attendance])>
+                    <span @class(['absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition', 'translate-x-5' => $tenant->payment_no_attendance])></span>
+                </button>
+            </div>
+        </form>
+
         {{-- ---------- Receipts ---------- --}}
         <form method="POST" action="{{ route('settings.update') }}" class="panel p-6">
             @csrf

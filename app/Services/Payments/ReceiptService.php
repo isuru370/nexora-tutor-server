@@ -116,6 +116,20 @@ class ReceiptService
     }
 
     /**
+     * Class fees (lines built by ClassFeeService) with how it was paid.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     */
+    public function payClassFees(Student $student, array $lines, string $clientUuid, ?User $by, string $method = 'cash', ?string $reference = null): Receipt
+    {
+        $receipt = $this->create($student, $lines, $clientUuid, $by, null, null);
+        $receipt->forceFill(['payment_method' => $method, 'reference_no' => $reference])->save();
+        $this->smsParent($receipt);
+
+        return $receipt;
+    }
+
+    /**
      * Receipt SMS to the parent, only when the tutor turned it on AND has an
      * approved sender ID (never in Nexora's name). A failed SMS does not
      * stop the payment.
@@ -124,7 +138,11 @@ class ReceiptService
     {
         $tenant = Tenant::query()->find($receipt->tenant_id);
 
-        if (! $tenant?->sms_receipts || $tenant->sms_sender_status !== Tenant::SENDER_APPROVED || ! $tenant->sms_sender_name) {
+        // Class fee receipts follow the "Class fees" SMS switch, the rest "Receipts"
+        $isClassFee = $receipt->items->contains('kind', ReceiptItem::CLASS_FEE);
+        $on = $isClassFee ? $tenant?->sms_class_fee : $tenant?->sms_receipts;
+
+        if (! $on || $tenant->sms_sender_status !== Tenant::SENDER_APPROVED || ! $tenant->sms_sender_name) {
             return;
         }
 
@@ -350,6 +368,8 @@ class ReceiptService
             'receipt_no' => $receipt->receipt_no,
             'offline_receipt_no' => $receipt->offline_receipt_no,
             'total' => (float) $receipt->total,
+            'payment_method' => $receipt->payment_method ?? 'cash',
+            'reference_no' => $receipt->reference_no,
             'paid_at' => $receipt->paid_at?->toIso8601String(),
             'cancelled' => $receipt->isCancelled(),
             'cancel_reason' => $receipt->cancel_reason,
@@ -364,6 +384,9 @@ class ReceiptService
                 'id' => $i->id,
                 'kind' => $i->kind,
                 'admission_id' => $i->admission_id,
+                'class_category_id' => $i->class_category_id,
+                'fee_month' => $i->fee_month?->format('Y-m'),
+                'class_session_id' => $i->class_session_id,
                 'description' => $i->description,
                 'amount' => (float) $i->amount,
                 'duplicate' => isset($duplicates[$i->id]),

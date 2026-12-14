@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\AdmissionController;
 use App\Http\Controllers\Web\AttendanceController;
 use App\Http\Controllers\Web\CardReplaceController;
 use App\Http\Controllers\Web\ClassController;
+use App\Http\Controllers\Web\ClassFeeController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\EnrollmentController;
 use App\Http\Controllers\Web\LoginController;
@@ -111,6 +112,11 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('admissions', [AdmissionController::class, 'store'])->name('admissions.store');
         Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission')->name('admissions.update');
         Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
+        // Class fees
+        Route::get('payments', [ClassFeeController::class, 'index'])->name('payments.index');
+        Route::post('payments', [ClassFeeController::class, 'store'])->name('payments.store');
+        Route::get('payments/student/{student}', [ClassFeeController::class, 'student'])->whereNumber('student')->name('payments.student');
+        Route::post('payments/student/{student}/tute', [ClassFeeController::class, 'tute'])->whereNumber('student')->name('payments.tute');
         Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
         Route::get('receipts/export', [ReceiptController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('receipts.show');

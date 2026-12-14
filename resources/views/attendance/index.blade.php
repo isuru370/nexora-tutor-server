@@ -93,6 +93,8 @@
                                             <span x-show="!c.enrollment?.free_card && c.enrollment?.fee_option_name" x-text="' · ' + c.enrollment?.fee_option_name"></span>
                                             <span x-show="count(c) !== null && count(c) !== undefined" x-text="' · This month: ' + count(c)"></span>
                                         </span>
+                                        <span x-show="c.fee && !c.fee.free" class="mt-1 block text-xs font-bold" :class="c.fee?.paid ? 'text-emerald-700' : 'text-red-600'"
+                                              x-text="(c.fee?.paid ? '✓ ' : '⚠ ') + c.fee?.label + (c.fee?.paid ? '' : ' · ' + 'Rs. ' + Number(c.fee?.amount || 0).toFixed(2))"></span>
                                     </span>
                                     <span class="text-sm font-bold" x-text="status(c)[0]"></span>
                                 </button>

@@ -15,11 +15,11 @@ class ReceiptItem extends Model
     public const CLASS_FEE = 'class_fee';
     public const CARD_REPLACE = 'card_replace';
 
-    protected $fillable = ['receipt_id', 'student_id', 'kind', 'admission_id', 'item_key', 'description', 'amount'];
+    protected $fillable = ['receipt_id', 'student_id', 'kind', 'admission_id', 'enrollment_id', 'class_category_id', 'fee_month', 'class_session_id', 'item_key', 'description', 'amount'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2'];
+        return ['amount' => 'decimal:2', 'fee_month' => 'date'];
     }
 
     public function receipt(): BelongsTo

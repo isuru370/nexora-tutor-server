@@ -166,6 +166,7 @@ class ProfileService
                     'sms_attendance' => (bool) $tenant->sms_attendance,
                     'sms_schedule' => (bool) $tenant->sms_schedule,
                     'sms_class_fee' => (bool) $tenant->sms_class_fee,
+                    'payment_no_attendance' => (bool) $tenant->payment_no_attendance,
                     'attendance_before_minutes' => (int) ($tenant->attendance_before_minutes ?? 60),
                     'attendance_after_minutes' => (int) ($tenant->attendance_after_minutes ?? 0),
                     'attendance_no_time_limit' => (bool) $tenant->attendance_no_time_limit,

@@ -30,7 +30,8 @@
         </div>
         <a href="{{ route('students.edit', $student->id) }}" class="rounded-xl px-4 py-2 font-medium text-navy-700 ring-1 ring-navy-100 hover:bg-white">Edit</a>
         <a href="{{ route('cards.replace', ['card' => $student->card_number]) }}" class="btn-light">Replace card</a>
-        <a href="{{ route('enrollments.create', $student->id) }}" class="btn-primary">Add to class</a>
+        <a href="{{ route('enrollments.create', $student->id) }}" class="btn-light">Add to class</a>
+        <a href="{{ route('payments.index', ['student' => $student->id]) }}" class="btn-primary">Pay class fees</a>
     </div>
 
     <dl class="mt-6 divide-y divide-navy-50 rounded-2xl bg-white ring-1 ring-navy-100">

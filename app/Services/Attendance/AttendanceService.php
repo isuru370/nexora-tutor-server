@@ -121,6 +121,8 @@ class AttendanceService
                 'already_marked' => $marked->has($s->id),
                 'marked_at' => $marked->has($s->id) ? Carbon::parse($marked->get($s->id))->toIso8601String() : null,
                 'month_count' => $this->monthCount($student->id, $s->class_category_id, $now),
+                // Class fee of this day / month: paid or not
+                'fee' => app(\App\Services\Payments\ClassFeeService::class)->feeFor($enrollment, $s),
             ];
         })->values()->all();
 

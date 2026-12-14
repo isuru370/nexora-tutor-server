@@ -17,6 +17,7 @@ class TutorSettings
         'attendance_before_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
         'attendance_after_minutes' => ['sometimes', 'integer', 'min:0', 'max:720'],
         'attendance_no_time_limit' => ['sometimes', 'boolean'],
+        'payment_no_attendance' => ['sometimes', 'boolean'],
     ];
 
     public const SMS = ['sms_receipts', 'sms_attendance', 'sms_schedule', 'sms_class_fee'];

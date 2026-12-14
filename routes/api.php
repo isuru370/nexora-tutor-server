@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ReceiptController;
 use App\Http\Controllers\Api\V1\SessionController;
 use App\Http\Controllers\Api\V1\ClassController;
+use App\Http\Controllers\Api\V1\ClassFeeController;
 use App\Http\Controllers\Api\V1\EnrollmentController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\StudentController;
@@ -58,6 +59,9 @@ Route::prefix('v1')->group(function () {
             Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission');
             Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
             Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
+            Route::post('receipts/class-fees', [ClassFeeController::class, 'pay']);
+            Route::get('students/{student}/fees', [ClassFeeController::class, 'show'])->whereNumber('student');
+            Route::post('students/{student}/tutes', [ClassFeeController::class, 'tute'])->whereNumber('student');
 
             // Replace card: reason + fee (needs internet)
             Route::post('cards/replace', CardReplaceController::class);

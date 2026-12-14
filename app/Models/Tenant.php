@@ -63,6 +63,7 @@ class Tenant extends Model
             'sms_attendance' => 'boolean',
             'sms_schedule' => 'boolean',
             'sms_class_fee' => 'boolean',
+            'payment_no_attendance' => 'boolean',
             'sms_sender_requested_at' => 'datetime',
         ];
     }

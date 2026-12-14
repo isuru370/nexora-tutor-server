@@ -37,6 +37,12 @@
         @endforeach
         <div class="my-2 border-t border-dashed border-black"></div>
         <div class="flex justify-between text-[13px] font-bold"><span>TOTAL Rs.</span><span>{{ $rs($receipt['total']) }}</span></div>
+        @if (($receipt['payment_method'] ?? 'cash') !== 'cash' || ! empty($receipt['reference_no']))
+            <div class="flex justify-between"><span>Paid by</span><span>{{ \App\Services\Payments\ClassFeeService::METHODS[$receipt['payment_method'] ?? 'cash'] ?? $receipt['payment_method'] }}</span></div>
+            @if (! empty($receipt['reference_no']))
+                <div class="flex justify-between"><span>Ref</span><span>{{ $receipt['reference_no'] }}</span></div>
+            @endif
+        @endif
         @if ($receipt['cancelled'])
             <div class="mt-1 text-center font-bold">*** CANCELLED ***</div>
         @endif
