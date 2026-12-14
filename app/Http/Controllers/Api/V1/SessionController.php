@@ -18,6 +18,7 @@ use Illuminate\Validation\ValidationException;
  *   PUT  /api/v1/sessions/{id}                 move / change time / hall {date, start_time, end_time, hall?, note?}
  *   POST /api/v1/sessions/{id}/cancel          {reason?}
  *   POST /api/v1/sessions/{id}/restore         undo a cancel
+ *   PUT  /api/v1/schedules/{id}/weekly         every week from a day {day_of_week, start_time, end_time, hall?, from}
  */
 class SessionController extends Controller
 {
@@ -69,5 +70,25 @@ class SessionController extends Controller
     public function restore(int $session): JsonResponse
     {
         return response()->json(['data' => $this->schedule->restore($session)->toApi()]);
+    }
+
+    public function weekly(Request $request, int $schedule): JsonResponse
+    {
+        $data = $request->validate(ScheduleService::WEEKLY_RULES, ScheduleService::MESSAGES);
+        $result = $this->schedule->changeWeekly($schedule, $data);
+        $s = $result['schedule'];
+
+        return response()->json([
+            'data' => [
+                'id' => $s->id,
+                'day_of_week' => $s->day_of_week,
+                'start_time' => substr((string) $s->start_time, 0, 5),
+                'end_time' => substr((string) $s->end_time, 0, 5),
+                'hall' => $s->hall,
+            ],
+            'removed' => $result['removed'],
+            'added' => $result['added'],
+            'kept' => $result['kept'],
+        ]);
     }
 }

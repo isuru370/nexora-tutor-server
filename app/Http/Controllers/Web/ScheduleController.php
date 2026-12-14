@@ -9,6 +9,7 @@ use App\Services\Schedule\ScheduleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -69,6 +70,22 @@ class ScheduleController extends Controller
     public function restore(int $session): RedirectResponse
     {
         return $this->back($this->run('restore', fn () => $this->schedule->restore($session)), 'Class day is back on.');
+    }
+
+    /** Every week from a day (from the class page) */
+    public function weekly(Request $request, int $schedule): RedirectResponse
+    {
+        $form = 'weekly-'.$schedule;
+        $data = $this->validate_($request, $form, ScheduleService::WEEKLY_RULES);
+        $result = $this->run($form, fn () => $this->schedule->changeWeekly($schedule, $data));
+
+        $text = 'Weekly time changed: '.$result['added'].' class '.Str::plural('day', $result['added']).' from '
+            .\Carbon\Carbon::parse($data['from'])->format('j M').'.';
+        if ($result['kept'] > 0) {
+            $text .= ' '.$result['kept'].' marked / cancelled / changed '.Str::plural('day', $result['kept']).' kept as they were.';
+        }
+
+        return redirect()->route('classes.show', $result['schedule']->category->tutor_class_id)->with('status', $text);
     }
 
     /** Errors go back to the open popup ([_form] tells the page which one) */

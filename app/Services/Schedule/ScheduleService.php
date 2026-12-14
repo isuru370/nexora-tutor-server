@@ -2,10 +2,15 @@
 
 namespace App\Services\Schedule;
 
+use App\Models\Attendance;
 use App\Models\ClassCategory;
+use App\Models\ClassSchedule;
 use App\Models\ClassSession;
 use App\Models\Tenant;
 use App\Services\Attendance\AttendanceService;
+use App\Services\Classes\SessionGenerator;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use App\Services\Sms\SmsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +31,145 @@ class ScheduleService
     ];
 
     public const MESSAGES = ['end_time.after' => 'The class must end after it starts.'];
+
+    /** Weekly time change (every week from a day) */
+    public const WEEKLY_RULES = [
+        'day_of_week' => ['required', 'integer', 'between:1,7'],
+        'start_time' => ['required', 'date_format:H:i'],
+        'end_time' => ['required', 'date_format:H:i', 'after:start_time'],
+        'hall' => ['nullable', 'string', 'max:100'],
+        'from' => ['required', 'date_format:Y-m-d'],
+    ];
+
+    public const DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
+
+    /**
+     * Change a weekly time from [from] onwards, e.g. Saturday 08:00 -> Sunday 14:00.
+     *
+     * Not touched: days before [from], days with attendance, cancelled days,
+     * days changed one by one, extra days. A week that keeps one of those
+     * days gets no new day (the class already has its day that week).
+     *
+     * @return array{schedule: ClassSchedule, removed: int, added: int, kept: int}
+     */
+    public function changeWeekly(int $scheduleId, array $data): array
+    {
+        $schedule = ClassSchedule::query()->with('category')->findOrFail($scheduleId);
+        $this->notPast($data['from']);
+
+        $start = $data['start_time'];
+        $end = $data['end_time'];
+        $day = (int) $data['day_of_week'];
+
+        // Not at the same time as another time of this category
+        $clash = ClassSchedule::query()
+            ->where('class_category_id', $schedule->class_category_id)
+            ->where('id', '!=', $schedule->id)
+            ->where('day_of_week', $day)
+            ->get()
+            ->first(fn ($o) => $start < substr($o->end_time, 0, 5) && substr($o->start_time, 0, 5) < $end);
+        if ($clash) {
+            throw ValidationException::withMessages(['start_time' => 'This time overlaps another time of this class on '.self::DAYS[$day].'.']);
+        }
+
+        $old = [
+            'day' => (int) $schedule->day_of_week,
+            'start' => substr((string) $schedule->start_time, 0, 5),
+            'end' => substr((string) $schedule->end_time, 0, 5),
+            'hall' => (string) $schedule->hall,
+        ];
+
+        return DB::transaction(function () use ($schedule, $data, $start, $end, $day, $old) {
+            $future = ClassSession::query()
+                ->where('class_schedule_id', $schedule->id)
+                ->whereDate('date', '>=', $data['from'])
+                ->get();
+
+            $marked = Attendance::query()
+                ->whereIn('class_session_id', $future->pluck('id'))
+                ->pluck('class_session_id')
+                ->flip();
+
+            // Kept as they are
+            $keep = $future->filter(fn (ClassSession $s) => $s->status === ClassSession::CANCELLED
+                || $marked->has($s->id)
+                || $s->date->dayOfWeekIso !== $old['day']
+                || substr((string) $s->start_time, 0, 5) !== $old['start']
+                || substr((string) $s->end_time, 0, 5) !== $old['end']
+                || (string) $s->hall !== $old['hall']);
+
+            $removed = ClassSession::query()->whereIn('id', $future->diff($keep)->pluck('id'))->delete();
+
+            $schedule->update([
+                'day_of_week' => $day,
+                'start_time' => $start,
+                'end_time' => $end,
+                'hall' => $data['hall'] ?? null,
+            ]);
+
+            // New days: from [from] to the end month, not in a week that kept its day
+            $keptWeeks = $keep->map(fn (ClassSession $s) => $s->date->format('o-W'))->flip();
+            $from = CarbonImmutable::parse($data['from']);
+            $first = CarbonImmutable::parse($schedule->start_month)->startOfMonth();
+            $dates = array_filter(
+                app(SessionGenerator::class)->dates($from->max($first), CarbonImmutable::parse($schedule->end_month)->endOfMonth(), $day),
+                fn (string $date) => ! $keptWeeks->has(CarbonImmutable::parse($date)->format('o-W')),
+            );
+
+            $now = now();
+            ClassSession::query()->insertOrIgnore(array_map(fn (string $date) => [
+                'tenant_id' => $schedule->tenant_id,
+                'tutor_class_id' => $schedule->category->tutor_class_id,
+                'class_category_id' => $schedule->class_category_id,
+                'class_schedule_id' => $schedule->id,
+                'date' => $date,
+                'start_time' => $start,
+                'end_time' => $end,
+                'hall' => $data['hall'] ?? null,
+                'status' => ClassSession::SCHEDULED,
+                'is_extra' => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], array_values($dates)));
+
+            $fresh = $schedule->fresh(['category.tutorClass']);
+            if ($dates !== []) {
+                $this->smsWeekly($fresh, CarbonImmutable::parse(min($dates)));
+            }
+
+            return ['schedule' => $fresh, 'removed' => $removed, 'added' => count($dates), 'kept' => $keep->count()];
+        });
+    }
+
+    private function smsWeekly(ClassSchedule $schedule, CarbonImmutable $from): void
+    {
+        $tenant = Tenant::query()->find($schedule->tenant_id);
+        if (! $tenant?->sms_schedule || ! $tenant->canSendSms()) {
+            return;
+        }
+        $numbers = AttendanceService::parentsOf($schedule->class_category_id)->all();
+        if ($numbers === []) {
+            return;
+        }
+
+        $text = sprintf(
+            '%s: %s %s class is now on %ss, %s - %s%s from %s.',
+            $tenant->name,
+            $schedule->category?->tutorClass?->name,
+            $schedule->category?->name,
+            self::DAYS[(int) $schedule->day_of_week],
+            $this->time($schedule->start_time),
+            $this->time($schedule->end_time),
+            $schedule->hall ? ', '.$schedule->hall : '',
+            $from->format('d M'),
+        );
+
+        try {
+            app(SmsService::class)->withSender($tenant->sms_sender_name)->sendTo($numbers, $text);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
 
     public function between(string $from, string $to, ?int $classId = null)
     {

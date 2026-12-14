@@ -170,6 +170,9 @@
                                                     Cancel
                                                 </button>
                                             @endif
+                                            @if ($s->class_schedule_id)
+                                                <a href="{{ route('classes.show', $s->tutor_class_id) }}" class="ml-auto self-center text-xs font-semibold text-brand-700 hover:underline" title="Change the time of every week">Every week…</a>
+                                            @endif
                                         </div>
                                     @endif
                                 </article>

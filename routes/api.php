@@ -68,6 +68,7 @@ Route::prefix('v1')->group(function () {
             Route::put('sessions/{session}', [SessionController::class, 'update'])->whereNumber('session');
             Route::post('sessions/{session}/cancel', [SessionController::class, 'cancel'])->whereNumber('session');
             Route::post('sessions/{session}/restore', [SessionController::class, 'restore'])->whereNumber('session');
+            Route::put('schedules/{schedule}/weekly', [SessionController::class, 'weekly'])->whereNumber('schedule');
 
             // QR attendance
             Route::post('attendance/scan', [AttendanceController::class, 'scan']);

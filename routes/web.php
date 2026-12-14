@@ -64,6 +64,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('schedule/{session}', [ScheduleController::class, 'update'])->whereNumber('session')->name('schedule.update');
         Route::post('schedule/{session}/cancel', [ScheduleController::class, 'cancel'])->whereNumber('session')->name('schedule.cancel');
         Route::post('schedule/{session}/restore', [ScheduleController::class, 'restore'])->whereNumber('session')->name('schedule.restore');
+        Route::put('schedule/weekly/{schedule}', [ScheduleController::class, 'weekly'])->whereNumber('schedule')->name('schedule.weekly');
 
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
