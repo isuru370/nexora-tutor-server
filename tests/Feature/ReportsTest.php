@@ -85,6 +85,14 @@ class ReportsTest extends TestCase
             ->assertSee('Sat, 9 Jan')->assertSee('Sat, 16 Jan')->assertSee('37.5%');   // 3 came of 8
         $this->get('/reports/daily-attendance?format=xlsx&from=2027-01-01&to=2027-01-20')->assertOk();
 
+        // Saturday 23 Jan, 07:00: today's 08:00 class has not ended, so nobody is "absent" yet
+        $this->at('2027-01-23 07:00');
+        $this->get('/reports/daily-attendance?from=2027-01-01&to=2027-01-23')->assertOk()
+            ->assertDontSee('Sat, 23 Jan')->assertSee('37.5%');
+        $this->at('2027-01-23 10:30');
+        $this->get('/reports/daily-attendance?from=2027-01-01&to=2027-01-23')->assertSee('Sat, 23 Jan')->assertSee('25.0%');  // 3 of 12
+        $this->at('2027-01-20 10:00');
+
         // Daily income (date range)
         $this->get('/reports/daily-income?from=2027-01-01&to=2027-01-10')->assertOk()->assertSee('Tue, 5 Jan')->assertSee('2,600.00');
         $this->get('/reports/daily-income?format=pdf&from=2027-01-01&to=2027-01-10')->assertOk()->assertSee('Daily income - 1 Jan 2027 - 10 Jan 2027');

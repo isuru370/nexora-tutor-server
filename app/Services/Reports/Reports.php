@@ -35,6 +35,16 @@ class Reports
         return CarbonImmutable::now(self::tz())->startOfDay();
     }
 
+    /** A class day counts only once it has ended (today's later classes are not "absent" yet) */
+    public static function ended(ClassSession $s): bool
+    {
+        $now = CarbonImmutable::now(self::tz());
+        $day = $s->date->toDateString();
+
+        return $day < $now->toDateString()
+            || ($day === $now->toDateString() && substr((string) $s->end_time, 0, 5) <= $now->format('H:i'));
+    }
+
     // ------------------------------------------------------------------
     // Monthly class attendance + fee (one category)
     // ------------------------------------------------------------------
@@ -54,7 +64,9 @@ class Reports
             ->where('status', '!=', ClassSession::CANCELLED)
             ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $last)
             ->orderBy('date')->orderBy('start_time')
-            ->get();
+            ->get()
+            ->filter(fn (ClassSession $s) => self::ended($s))
+            ->values();
 
         $enrollments = Enrollment::query()
             ->where('class_category_id', $category->id)
@@ -247,7 +259,9 @@ class Reports
             ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $last)
             ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
             ->orderBy('date')->orderBy('start_time')
-            ->get();
+            ->get()
+            ->filter(fn (ClassSession $s) => self::ended($s))
+            ->values();
 
         $present = Attendance::query()->whereIn('class_session_id', $days->pluck('id'))
             ->selectRaw('class_session_id, count(*) as total')->groupBy('class_session_id')->pluck('total', 'class_session_id');
