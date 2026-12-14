@@ -8,6 +8,7 @@ use App\Models\ReceiptItem;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\Sms\SmsService;
 use App\Support\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -79,7 +80,49 @@ class ReceiptService
             ];
         }
 
-        return $this->create($student, array_values($lines), $clientUuid, $by, $offlineNo, $paidAt);
+        $receipt = $this->create($student, array_values($lines), $clientUuid, $by, $offlineNo, $paidAt);
+        $this->smsParent($receipt);
+
+        return $receipt;
+    }
+
+    /**
+     * Receipt SMS to the parent, only when the tutor turned it on AND has an
+     * approved sender ID (never in Nexora's name). A failed SMS does not
+     * stop the payment.
+     */
+    public function smsParent(Receipt $receipt): void
+    {
+        $tenant = Tenant::query()->find($receipt->tenant_id);
+
+        if (! $tenant?->sms_receipts || $tenant->sms_sender_status !== Tenant::SENDER_APPROVED || ! $tenant->sms_sender_name) {
+            return;
+        }
+
+        $student = $receipt->student;
+        if (! $student?->guardian_mobile) {
+            return;
+        }
+
+        $items = $receipt->items->pluck('description')->implode(', ');
+        $message = sprintf(
+            '%s: Received Rs. %s from %s (%s). Receipt %s. Thank you.',
+            $tenant->name,
+            number_format((float) $receipt->total, 2),
+            $student->initial_name,
+            $items,
+            $receipt->receipt_no,
+        );
+
+        try {
+            $result = app(SmsService::class)->withSender($tenant->sms_sender_name)->send($student->guardian_mobile, $message);
+            $status = $result['success'] ? 'sent' : 'failed';
+        } catch (\Throwable $e) {
+            report($e);
+            $status = 'failed';
+        }
+
+        $receipt->forceFill(['sms_status' => $status])->saveQuietly();
     }
 
     /** @param  array<int, array{kind: string, admission_id?: int|null, item_key: string, description: string, amount: float}>  $lines */
@@ -208,6 +251,7 @@ class ReceiptService
             'paid_at' => $receipt->paid_at?->toIso8601String(),
             'cancelled' => $receipt->isCancelled(),
             'cancel_reason' => $receipt->cancel_reason,
+            'sms_status' => $receipt->sms_status,
             'student' => [
                 'id' => $receipt->student?->id,
                 'name' => $receipt->student?->initial_name,

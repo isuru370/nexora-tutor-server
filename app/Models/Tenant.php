@@ -55,6 +55,8 @@ class Tenant extends Model
             'profile_completed_at' => 'datetime',
             'approved_at' => 'datetime',
             'profile_updated_at' => 'datetime',
+            'print_receipts' => 'boolean',
+            'sms_receipts' => 'boolean',
             'sms_sender_requested_at' => 'datetime',
         ];
     }

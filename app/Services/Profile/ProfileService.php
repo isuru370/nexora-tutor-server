@@ -159,6 +159,11 @@ class ProfileService
                 'sms_sender' => SmsSenderService::info($tenant),
                 // Free printed ID cards left (call Nexora when low)
                 'card_stock' => app(CardService::class)->stockFor($tenant),
+                // Receipt printing / SMS on or off
+                'settings' => [
+                    'print_receipts' => (bool) $tenant->print_receipts,
+                    'sms_receipts' => (bool) $tenant->sms_receipts,
+                ],
             ],
             'sms_pricing' => PlatformSettings::smsPricing() + ['bank' => PlatformSettings::bank()],
             // Warnings / messages from Nexora not closed yet

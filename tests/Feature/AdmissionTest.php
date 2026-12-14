@@ -190,6 +190,47 @@ class AdmissionTest extends TestCase
         $this->get("/students/{$student->id}")->assertOk()->assertDontSee('Card fee');
     }
 
+    public function test_settings_and_receipt_sms_only_with_an_approved_sender_id(): void
+    {
+        $sms = $this->sms;
+
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+
+        $this->getJson('/api/v1/me')
+            ->assertJsonPath('tenant.settings.print_receipts', false)
+            ->assertJsonPath('tenant.settings.sms_receipts', false);
+
+        $this->putJson('/api/v1/me/settings', ['print_receipts' => true])
+            ->assertOk()->assertJsonPath('tenant.settings.print_receipts', true);
+
+        // No sender ID yet: SMS cannot be turned on
+        $this->putJson('/api/v1/me/settings', ['sms_receipts' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('sms_receipts');
+
+        [$fee] = $this->admissions();
+        $student = $this->student($teacher);
+
+        $teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved'])->save();
+        $this->putJson('/api/v1/me/settings', ['sms_receipts' => true])
+            ->assertOk()->assertJsonPath('tenant.settings.sms_receipts', true);
+
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+        ])->assertCreated()->assertJsonPath('data.sms_status', 'sent');
+
+        $this->assertSame(['94771111111'], $sms->sent[0]['to']);
+        $this->assertStringContainsString('RCE-00001', $sms->sent[0]['message']);
+        $this->assertSame('SamanMaths', $sms->sent[0]['sender']);
+
+        // SMS off: nothing sent
+        $this->putJson('/api/v1/me/settings', ['sms_receipts' => false])->assertOk();
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $student->id, 'items' => [['admission_id' => $fee]],
+        ])->assertCreated()->assertJsonPath('data.sms_status', null);
+        $this->assertCount(1, $sms->sent);
+    }
+
     private function teacher(string $mobile = '94771234567', string $name = 'Saman Sir Maths'): User
     {
         $tenant = Tenant::create(['name' => $name]);

@@ -26,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   POST   /api/v1/me/email/verify       {code}
  *   POST   /api/v1/me/sms-sender         {sender_name, accept}       (approved tutors)
  *   POST   /api/v1/me/sms-sender/receipt {receipt}  photo or PDF, base64
+ *   PUT    /api/v1/me/settings           {print_receipts, sms_receipts}  (approved tutors)
  */
 class ProfileController extends Controller
 {
@@ -126,6 +127,29 @@ class ProfileController extends Controller
         abort_unless($request->user()->isOwner(), 403);
         $request->validate(['sender_name' => ['required', 'string', 'max:100'], 'accept' => ['nullable', 'boolean']]);
         $senders->start($request->user()->tenant, $request->input('sender_name'), $request->boolean('accept'));
+
+        return $this->payload($request->user());
+    }
+
+    /** Receipt printing and receipt SMS on / off */
+    public function settings(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->isOwner(), 403);
+        $data = $request->validate([
+            'print_receipts' => ['sometimes', 'boolean'],
+            'sms_receipts' => ['sometimes', 'boolean'],
+        ]);
+
+        $tenant = $request->user()->tenant;
+
+        // SMS go only in the tutor's own approved sender ID
+        if (! empty($data['sms_receipts']) && $tenant->sms_sender_status !== \App\Models\Tenant::SENDER_APPROVED) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'sms_receipts' => 'You need an approved SMS Sender ID first.',
+            ]);
+        }
+
+        $tenant->forceFill($data)->save();
 
         return $this->payload($request->user());
     }

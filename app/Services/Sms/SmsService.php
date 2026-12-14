@@ -52,6 +52,20 @@ class SmsService
         return $this->driver;
     }
 
+    /** The same account, sent with the tutor's approved sender ID */
+    public function withSender(string $senderId): static
+    {
+        $copy = clone $this;
+        $copy->senderId = $senderId;
+
+        return $copy;
+    }
+
+    public function senderId(): string
+    {
+        return $this->senderId;
+    }
+
     public function send(string $recipient, string $message): array
     {
         return $this->sendTo([$recipient], $message);
@@ -70,7 +84,7 @@ class SmsService
         $message = SmsText::english($message);
 
         if ($this->driver === self::LOG) {
-            Log::info('[SMS] to '.implode(',', $numbers).': '.$message);
+            Log::info('[SMS] from '.$this->senderId.' to '.implode(',', $numbers).': '.$message);
 
             return $this->result(true, 200, null, 'log-'.uniqid());
         }

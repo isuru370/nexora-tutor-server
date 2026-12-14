@@ -17,7 +17,7 @@ class Receipt extends Model
 
     protected $fillable = [
         'student_id', 'client_uuid', 'sequence', 'receipt_no', 'offline_receipt_no', 'total',
-        'paid_at', 'received_by', 'cancelled_at', 'cancel_reason', 'cancelled_by',
+        'paid_at', 'received_by', 'sms_status', 'cancelled_at', 'cancel_reason', 'cancelled_by',
     ];
 
     protected function casts(): array

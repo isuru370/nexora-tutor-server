@@ -46,6 +46,7 @@ Route::prefix('v1')->group(function () {
             // SMS sender ID: accept the prices, then the bank receipt
             Route::post('me/sms-sender', [ProfileController::class, 'requestSender']);
             Route::post('me/sms-sender/receipt', [ProfileController::class, 'uploadReceipt'])->middleware('throttle:receipt');
+            Route::put('me/settings', [ProfileController::class, 'settings']);
 
             // Admissions and receipts
             Route::get('admissions', [AdmissionController::class, 'index']);
