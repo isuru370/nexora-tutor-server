@@ -12,9 +12,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Printed student ID cards.
  *
- *  Super admin (web /admin): prefix, generate, numbers to download, mark printed.
+ *  Super admin (web /admin): prefix, then download N cards (made and locked at once).
  *  Teacher (app + web):      a new student gets a free card; Replace card
- *                            gives a new card and disables the lost one.
+ *                            gives a new card and disables the lost one;
+ *                            sees how many free cards are left (stock).
  *
  * Super admin methods take the Tenant and query by tenant_id themselves
  * (the admin is not inside that teacher's tenant).
@@ -23,7 +24,11 @@ class CardService
 {
     public const MAX_PER_GENERATE = 1000;
 
-    public const DIGITS = 4;
+    /** ST001 ... ST999, then ST1000 */
+    public const DIGITS = 3;
+
+    /** Tutor is told to call Nexora below this many free cards */
+    public const LOW_STOCK = 15;
 
     /* ------------------------------------------------------------------ */
     /* Super admin                                                         */
@@ -34,7 +39,7 @@ class CardService
         $prefix = strtoupper(trim($prefix));
 
         if (! preg_match('/^[A-Z][A-Z0-9]{1,5}$/', $prefix)) {
-            throw ValidationException::withMessages(['prefix' => 'Use 2-6 letters or numbers, starting with a letter (e.g. SSM).']);
+            throw ValidationException::withMessages(['prefix' => 'Use 2-6 letters or numbers, starting with a letter (e.g. ST).']);
         }
 
         if ($tenant->card_prefix && $tenant->card_prefix !== $prefix && $this->cards($tenant)->exists()) {
@@ -48,15 +53,20 @@ class CardService
         $tenant->forceFill(['card_prefix' => $prefix])->save();
     }
 
-    /** @return Collection<int, string> the new numbers */
-    public function generate(Tenant $tenant, int $count): Collection
+    /**
+     * Make the next $count cards and mark them downloaded, in one step.
+     * A downloaded card is never given out again and cannot be changed.
+     *
+     * @return Collection<int, string> the numbers, e.g. ST026 ... ST050
+     */
+    public function issue(Tenant $tenant, int $count): Collection
     {
         if (! $tenant->card_prefix) {
             throw ValidationException::withMessages(['count' => 'Set the card prefix first.']);
         }
 
         if ($count < 1 || $count > self::MAX_PER_GENERATE) {
-            throw ValidationException::withMessages(['count' => 'Make 1 to '.self::MAX_PER_GENERATE.' cards at a time.']);
+            throw ValidationException::withMessages(['count' => 'Download 1 to '.self::MAX_PER_GENERATE.' cards at a time.']);
         }
 
         return DB::transaction(function () use ($tenant, $count) {
@@ -70,6 +80,8 @@ class CardService
                     'tenant_id' => $locked->id,
                     'number' => $this->number($locked->card_prefix, $sequence),
                     'sequence' => $sequence,
+                    'printed_at' => $now,       // downloaded
+                    'print_count' => 1,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -86,55 +98,30 @@ class CardService
         });
     }
 
-    /**
-     * Cards to put in a ZIP: the next ones not printed yet, or a range again.
-     *
-     * @return Collection<int, string>
-     */
-    public function forDownload(Tenant $tenant, int $count, ?int $from = null): Collection
+    /** The number the next download starts from */
+    public function nextNumber(Tenant $tenant): ?string
     {
-        $count = max(1, min($count, self::MAX_PER_GENERATE));
-        $query = $this->cards($tenant)->whereNull('disabled_at')->orderBy('sequence');
-
-        $from === null
-            ? $query->whereNull('printed_at')
-            : $query->where('sequence', '>=', $from);
-
-        return $query->limit($count)->pluck('number');
+        return $tenant->card_prefix ? $this->number($tenant->card_prefix, $tenant->last_card_number + 1) : null;
     }
 
-    /** After the ZIP was made in the browser */
-    public function markPrinted(Tenant $tenant, array $numbers): int
-    {
-        $cards = $this->cards($tenant)->whereIn('number', $numbers);
-
-        (clone $cards)->whereNull('printed_at')->update(['printed_at' => now()]);
-
-        return $cards->increment('print_count');
-    }
-
-    /** @return array{total: int, printed: int, not_printed: int, given: int, free: int, disabled: int} */
+    /** @return array{total: int, given: int, free: int, disabled: int, low: bool} */
     public function stats(Tenant $tenant): array
     {
         $row = $this->cards($tenant)->selectRaw('
             COUNT(*) as total,
-            SUM(CASE WHEN printed_at IS NOT NULL THEN 1 ELSE 0 END) as printed,
-            SUM(CASE WHEN student_id IS NOT NULL THEN 1 ELSE 0 END) as given,
-            SUM(CASE WHEN disabled_at IS NOT NULL THEN 1 ELSE 0 END) as disabled
+            SUM(CASE WHEN student_id IS NOT NULL AND disabled_at IS NULL THEN 1 ELSE 0 END) as given,
+            SUM(CASE WHEN disabled_at IS NOT NULL THEN 1 ELSE 0 END) as disabled,
+            SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL AND printed_at IS NOT NULL THEN 1 ELSE 0 END) as free
         ')->first();
 
-        $total = (int) $row->total;
-        $printed = (int) $row->printed;
-        $given = (int) $row->given;
-        $disabled = (int) $row->disabled;
+        $free = (int) $row->free;
 
         return [
-            'total' => $total,
-            'printed' => $printed,
-            'not_printed' => $total - $printed,
-            'given' => $given,
-            'disabled' => $disabled,
-            'free' => max(0, $total - $given - $disabled),
+            'total' => (int) $row->total,
+            'given' => (int) $row->given,
+            'disabled' => (int) $row->disabled,
+            'free' => $free,
+            'low' => $free < self::LOW_STOCK,
         ];
     }
 
@@ -151,6 +138,20 @@ class CardService
     /* ------------------------------------------------------------------ */
     /* Teacher (inside their tenant)                                       */
     /* ------------------------------------------------------------------ */
+
+    /** Free cards the tutor still has, for the app / web */
+    public function stockFor(Tenant $tenant): array
+    {
+        $stats = $this->stats($tenant);
+
+        return [
+            'free' => $stats['free'],
+            'given' => $stats['given'],
+            'low' => $stats['low'],
+            'low_limit' => self::LOW_STOCK,
+            'contact' => config('services.nexora.contact_phone'),
+        ];
+    }
 
     /** null when the card can be given to $student (or a new student), else why not */
     public function problem(?string $number, ?int $studentId = null): ?string

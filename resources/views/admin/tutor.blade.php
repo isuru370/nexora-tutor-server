@@ -1,6 +1,6 @@
 @php
     $input = 'w-full rounded-xl px-3 py-2 ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
-    $sample = $tenant->card_prefix ? $tenant->card_prefix.'0001' : 'ABC0001';
+    $sample = $nextNumber ?? 'ST001';
 @endphp
 
 <x-layouts.app :title="($tenant->name ?? 'Tutor').' · Admin'">
@@ -138,90 +138,47 @@
         <div class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">{{ $errors->first() }}</div>
     @endif
 
-    {{-- Numbers --}}
-    <div class="mt-6 grid gap-3 sm:grid-cols-5">
+    {{-- ID cards: 1 prefix, 2 design, 3 download --}}
+    <h2 class="mt-10 text-xl font-semibold">ID cards</h2>
+
+    <div class="mt-4 grid gap-3 sm:grid-cols-4">
         @foreach ([
-            'Cards made' => $stats['total'],
-            'Not printed' => $stats['not_printed'],
-            'Given to students' => $stats['given'],
-            'Free' => $stats['free'],
-            'Replaced (lost)' => $stats['disabled'],
-        ] as $label => $value)
-            <div class="rounded-2xl bg-white px-4 py-3 ring-1 ring-navy-100">
+            'Downloaded' => [$stats['total'], 'ring-navy-100'],
+            'Given to students' => [$stats['given'], 'ring-navy-100'],
+            'In stock (free)' => [$stats['free'], $stats['total'] > 0 && $stats['low'] ? 'ring-red-300' : 'ring-navy-100'],
+            'Replaced (lost)' => [$stats['disabled'], 'ring-navy-100'],
+        ] as $label => [$value, $ring])
+            <div class="rounded-2xl bg-white px-4 py-3 ring-1 {{ $ring }}">
                 <div class="text-2xl font-semibold">{{ $value }}</div>
                 <div class="text-xs text-navy-500">{{ $label }}</div>
             </div>
         @endforeach
     </div>
+    @if ($stats['total'] > 0 && $stats['low'])
+        <p class="mt-2 text-sm font-medium text-red-600">This tutor has fewer than {{ \App\Services\Cards\CardService::LOW_STOCK }} free cards.</p>
+    @endif
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-3">
-        {{-- 1. Prefix --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100">
-            <h2 class="font-semibold">1. Card prefix</h2>
-            <p class="mt-1 text-sm text-navy-500">Cards are numbered {{ $tenant->card_prefix ?? 'SSM' }}0001, {{ $tenant->card_prefix ?? 'SSM' }}0002 ...</p>
-            <form method="POST" action="{{ route('admin.tutors.prefix', $tenant->id) }}" class="mt-4 flex gap-2">
-                @csrf
-                @method('PUT')
-                <input name="prefix" value="{{ old('prefix', $tenant->card_prefix) }}" placeholder="SSM" maxlength="6"
-                       @disabled($stats['total'] > 0)
-                       class="{{ $input }} font-mono uppercase disabled:bg-navy-50">
-                @if ($stats['total'] === 0)
-                    <button class="rounded-xl bg-navy-900 px-4 font-semibold text-white hover:bg-navy-700">Save</button>
-                @endif
-            </form>
-            @if ($stats['total'] > 0)
-                <p class="mt-2 text-xs text-navy-500">The prefix cannot change after cards are made.</p>
+    {{-- 1. Prefix --}}
+    <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100">
+        <h2 class="font-semibold">1. Card prefix</h2>
+        @php $p = $tenant->card_prefix ?? 'ST'; @endphp
+        <p class="mt-1 text-sm text-navy-500">
+            Cards are numbered <span class="font-mono">{{ $p }}001, {{ $p }}010, {{ $p }}100 ... {{ $p }}999, {{ $p }}1000</span>
+        </p>
+        <form method="POST" action="{{ route('admin.tutors.prefix', $tenant->id) }}" class="mt-4 flex max-w-sm gap-2">
+            @csrf
+            @method('PUT')
+            <input name="prefix" value="{{ old('prefix', $tenant->card_prefix) }}" placeholder="ST" maxlength="6"
+                   @disabled($stats['total'] > 0)
+                   class="{{ $input }} font-mono uppercase disabled:bg-navy-50">
+            @if ($stats['total'] === 0)
+                <button class="rounded-xl bg-navy-900 px-4 font-semibold text-white hover:bg-navy-700">Save</button>
             @endif
-        </section>
-
-        {{-- 2. Generate --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100">
-            <h2 class="font-semibold">2. Make cards</h2>
-            <p class="mt-1 text-sm text-navy-500">
-                @if ($stats['total'] > 0)
-                    Next card: <span class="font-mono font-semibold">{{ $tenant->card_prefix }}{{ str_pad($tenant->last_card_number + 1, 4, '0', STR_PAD_LEFT) }}</span>
-                @else
-                    How many card numbers does this tutor need?
-                @endif
-            </p>
-            <form method="POST" action="{{ route('admin.tutors.cards', $tenant->id) }}" class="mt-4 flex gap-2">
-                @csrf
-                <input type="number" name="count" min="1" max="1000" value="{{ old('count', 100) }}" class="{{ $input }}" @disabled(! $tenant->card_prefix)>
-                <button class="whitespace-nowrap rounded-xl bg-navy-900 px-4 font-semibold text-white hover:bg-navy-700 disabled:opacity-40" @disabled(! $tenant->card_prefix)>Make</button>
-            </form>
-            @unless ($tenant->card_prefix)
-                <p class="mt-2 text-xs text-amber-600">Set the prefix first.</p>
-            @endunless
-        </section>
-
-        {{-- 4. Download --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100"
-                 x-data="cardDownloader({
-                     numbersUrl: @js(route('admin.tutors.cards.download', $tenant->id)),
-                     printedUrl: @js(route('admin.tutors.cards.printed', $tenant->id)),
-                     prefix: @js($tenant->card_prefix ?? 'cards'),
-                 })">
-            <h2 class="font-semibold">4. Download cards (PNG in a ZIP)</h2>
-            <p class="mt-1 text-sm text-navy-500">The next cards not printed yet, with this tutor's design.</p>
-            <div class="mt-4 flex gap-2">
-                <input type="number" min="1" max="1000" x-model.number="count" class="{{ $input }}" aria-label="How many cards">
-                <button type="button" @click="download()" :disabled="busy || @js($stats['total'] === 0)"
-                        class="whitespace-nowrap rounded-xl bg-brand-500 px-4 font-semibold text-white hover:bg-brand-600 disabled:opacity-40">
-                    <span x-show="!busy">Download</span><span x-show="busy">Working...</span>
-                </button>
-            </div>
-            <details class="mt-3 text-sm">
-                <summary class="cursor-pointer text-navy-500">Print again from a number</summary>
-                <div class="mt-2 flex items-center gap-2">
-                    <span class="font-mono text-navy-500">{{ $tenant->card_prefix }}</span>
-                    <input type="number" min="1" x-model="from" placeholder="1" class="{{ $input }}">
-                </div>
-                <p class="mt-1 text-xs text-navy-500">Leave empty for the next cards not printed yet.</p>
-            </details>
-            <p class="mt-3 text-sm text-brand-700" x-text="progress"></p>
-            <p class="mt-1 text-sm text-red-600" x-text="error"></p>
-        </section>
-    </div>
+        </form>
+        @if ($stats['total'] > 0)
+            <p class="mt-2 text-xs text-navy-500">The prefix cannot change after cards are downloaded.</p>
+        @endif
+    </section>
 
     {{-- 3. Design --}}
     <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6"
@@ -233,7 +190,7 @@
              @pointermove.window="move($event)" @pointerup.window="end()">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2 class="font-semibold">3. Card design</h2>
+                <h2 class="font-semibold">2. Card design</h2>
                 <p class="mt-1 text-sm text-navy-500">Upload the card background (85.6 × 54 mm, e.g. 1011 × 638 px). Drag the QR code and the number to their place.</p>
             </div>
             <div class="flex gap-2">
@@ -305,6 +262,42 @@
                 <p class="text-sm" :class="message === 'Saved.' ? 'text-emerald-600' : 'text-red-600'" x-text="message"></p>
             </div>
         </div>
+    </section>
+
+    {{-- 3. Download --}}
+    <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6"
+             x-data="cardDownloader({
+                 issueUrl: @js(route('admin.tutors.cards.download', $tenant->id)),
+                 prefix: @js($tenant->card_prefix ?? 'cards'),
+                 next: @js($tenant->last_card_number + 1),
+                 digits: {{ \App\Services\Cards\CardService::DIGITS }},
+             })">
+        <h2 class="font-semibold">3. Download cards (PNG in a ZIP)</h2>
+        @if ($tenant->card_prefix)
+            <p class="mt-1 text-sm text-navy-500">
+                Next card: <span class="font-mono font-semibold text-navy-900">{{ $nextNumber }}</span>.
+                Type how many cards to make and download now.
+            </p>
+            <div class="mt-4 flex max-w-md gap-2">
+                <input type="number" min="1" max="{{ \App\Services\Cards\CardService::MAX_PER_GENERATE }}" x-model.number="count"
+                       class="{{ $input }}" aria-label="How many cards">
+                <button type="button" @click="download()" :disabled="busy || !(count >= 1)"
+                        class="whitespace-nowrap rounded-xl bg-brand-500 px-5 font-semibold text-white hover:bg-brand-600 disabled:opacity-40">
+                    <span x-show="!busy">Download</span><span x-show="busy">Working...</span>
+                </button>
+            </div>
+            <p class="mt-2 text-sm text-navy-700" x-show="count >= 1">
+                Cards <span class="font-mono font-semibold" x-text="range()"></span>
+            </p>
+            <p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
+                A downloaded card cannot be downloaded again or changed. The next download starts after it.
+                Upload the design first.
+            </p>
+            <p class="mt-3 text-sm text-brand-700" x-text="progress"></p>
+            <p class="mt-1 text-sm text-red-600" x-text="error"></p>
+        @else
+            <p class="mt-2 text-sm text-amber-600">Set the card prefix first.</p>
+        @endif
     </section>
 
     {{-- Latest cards --}}

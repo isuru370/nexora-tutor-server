@@ -6,7 +6,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A printed card number (SSM0001). Free until a student gets it. */
+/** A downloaded card number (ST001). Free until a student gets it. */
 class IdCard extends Model
 {
     use BelongsToTenant;

@@ -7,6 +7,7 @@ use App\Models\Image;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TutorNotice;
+use App\Services\Cards\CardService;
 use App\Services\Sms\SmsSenderService;
 use App\Models\User;
 use App\Support\ImageResizer;
@@ -156,6 +157,8 @@ class ProfileService
                 'sms_balance' => $tenant->sms_balance,
                 'logo_url' => $logo ? $logoUrl.'?v='.$logo->version() : null,
                 'sms_sender' => SmsSenderService::info($tenant),
+                // Free printed ID cards left (call Nexora when low)
+                'card_stock' => app(CardService::class)->stockFor($tenant),
             ],
             'sms_pricing' => PlatformSettings::smsPricing() + ['bank' => PlatformSettings::bank()],
             // Warnings / messages from Nexora not closed yet

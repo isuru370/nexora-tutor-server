@@ -202,58 +202,67 @@ export function cardDesigner({ design, saveUrl, sample }) {
 }
 
 /**
- * Download N cards as PNG files in one ZIP.
- *   x-data="cardDownloader({ numbersUrl, printedUrl, prefix })"
+ * Download N cards: the server makes and locks the next N numbers, then
+ * the browser draws each card and saves one ZIP. Downloaded cards are
+ * never downloaded again.
+ *
+ *   x-data="cardDownloader({ issueUrl, prefix, next, digits })"
  */
-export function cardDownloader({ numbersUrl, printedUrl, prefix }) {
+export function cardDownloader({ issueUrl, prefix, next, digits }) {
+    const number = (n) => prefix + String(n).padStart(digits, '0');
+
     return {
         count: 25,
-        from: '',
         busy: false,
         progress: '',
         error: '',
 
+        range() {
+            return `${number(next)} to ${number(next + this.count - 1)}`;
+        },
+
         async download() {
+            const count = Number(this.count);
+            if (!(count >= 1)) return;
+
+            if (!confirm(`Make and download ${count} cards (${this.range()})?\n\nThese cards cannot be downloaded again or changed.`)) {
+                return;
+            }
+
             this.busy = true;
             this.error = '';
-            this.progress = 'Getting card numbers...';
+            this.progress = 'Making the card numbers...';
 
+            let numbers = [];
             try {
-                const params = new URLSearchParams({ count: this.count });
-                if (this.from) params.set('from', this.from);
-
-                const response = await fetch(`${numbersUrl}?${params}`, { headers: { Accept: 'application/json' } });
+                const response = await fetch(issueUrl, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': csrf(), Accept: 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ count }),
+                });
                 const json = await response.json();
-                if (!response.ok) throw new Error(json.message ?? 'Could not get the card numbers.');
-
-                const numbers = json.numbers;
-                if (!numbers.length) {
-                    this.error = this.from ? 'No cards from that number.' : 'Every card is already downloaded. Make more cards first.';
-                    return;
+                if (!response.ok) {
+                    throw new Error(json.errors?.count?.[0] ?? json.message ?? 'Could not make the cards.');
                 }
 
+                numbers = json.numbers;
                 const zip = new JSZip();
                 const canvas = document.createElement('canvas');
-                for (const [i, number] of numbers.entries()) {
-                    this.progress = `Drawing ${i + 1} of ${numbers.length} (${number})...`;
-                    await drawCard(json.design, number, canvas);
-                    zip.file(`${number}.png`, await canvasToBlob(canvas));
+                for (const [i, n] of numbers.entries()) {
+                    this.progress = `Drawing ${i + 1} of ${numbers.length} (${n})...`;
+                    await drawCard(json.design, n, canvas);
+                    zip.file(`${n}.png`, await canvasToBlob(canvas));
                 }
 
                 this.progress = 'Making the ZIP...';
                 const blob = await zip.generateAsync({ type: 'blob' });
                 saveFile(blob, `${prefix}-cards-${numbers[0]}-${numbers[numbers.length - 1]}.zip`);
 
-                await fetch(printedUrl, {
-                    method: 'POST',
-                    headers: { 'X-CSRF-TOKEN': csrf(), Accept: 'application/json', 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ numbers }),
-                });
-
                 this.progress = `${numbers.length} cards downloaded (${numbers[0]} to ${numbers[numbers.length - 1]}).`;
-                setTimeout(() => window.location.reload(), 1500);
+                setTimeout(() => window.location.reload(), 1800);
             } catch (e) {
-                this.error = e.message || 'Something went wrong.';
+                this.error = (e.message || 'Something went wrong.')
+                    + (numbers.length ? ` Cards ${numbers[0]} to ${numbers[numbers.length - 1]} were already made. Tell the developer.` : '');
                 this.progress = '';
             } finally {
                 this.busy = false;

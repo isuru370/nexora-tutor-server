@@ -1,4 +1,6 @@
 <x-layouts.app title="Students · Nexora Tutor">
+    @include('cards._stock')
+
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-semibold">Students</h1>

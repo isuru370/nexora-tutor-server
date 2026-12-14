@@ -66,8 +66,8 @@
                         <td class="px-5 py-3 text-right">{{ $row['students'] }}</td>
                         <td class="px-5 py-3 text-right">
                             {{ $row['cards'] }}
-                            @if ($row['not_printed'] > 0)
-                                <div class="text-xs font-semibold text-amber-600">{{ $row['not_printed'] }} not printed</div>
+                            @if ($row['cards'] > 0)
+                                <div @class(['text-xs font-semibold', 'text-red-600' => $row['free'] < \App\Services\Cards\CardService::LOW_STOCK, 'text-navy-500' => $row['free'] >= \App\Services\Cards\CardService::LOW_STOCK])>{{ $row['free'] }} in stock</div>
                             @endif
                         </td>
                         <td class="whitespace-nowrap px-5 py-3 text-navy-500" title="{{ $t->created_at?->format('d M Y, h:i A') }}">

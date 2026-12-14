@@ -86,9 +86,7 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
     Route::get('tutors/{tenant}', [TutorCardController::class, 'show'])->name('tutors.show');
     Route::put('tutors/{tenant}/prefix', [TutorCardController::class, 'prefix'])->name('tutors.prefix');
     Route::post('tutors/{tenant}/design', [TutorCardController::class, 'design'])->name('tutors.design');
-    Route::post('tutors/{tenant}/cards', [TutorCardController::class, 'generate'])->name('tutors.cards');
-    Route::get('tutors/{tenant}/cards/download', [TutorCardController::class, 'download'])->name('tutors.cards.download');
-    Route::post('tutors/{tenant}/cards/printed', [TutorCardController::class, 'printed'])->name('tutors.cards.printed');
+    Route::post('tutors/{tenant}/cards/download', [TutorCardController::class, 'download'])->name('tutors.cards.download');
 
     Route::post('tutors/{tenant}/status', [TutorController::class, 'status'])->name('tutors.status');
     Route::post('tutors/{tenant}/sender', [TutorController::class, 'sender'])->name('tutors.sender');

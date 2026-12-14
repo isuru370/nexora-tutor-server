@@ -42,51 +42,63 @@ class AdminCardTest extends TestCase
         $this->actingAs($this->user('94770000000', admin: true))->get('/admin')->assertOk()->assertSee('Saman Sir Maths');
     }
 
-    public function test_prefix_generate_download_and_print(): void
+    public function test_prefix_then_download_cards_once(): void
     {
         $tutor = $this->user('94771234567')->tenant;
         $this->actingAs($this->user('94770000000', admin: true));
 
         // Cards need a prefix first
-        $this->post("/admin/tutors/{$tutor->id}/cards", ['count' => 5])->assertSessionHasErrors('count');
+        $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 5])->assertJsonValidationErrors('count');
 
-        $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'ssm'])->assertSessionHasNoErrors();
-        $this->assertSame('SSM', $tutor->fresh()->card_prefix);
+        $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'st'])->assertSessionHasNoErrors();
+        $this->assertSame('ST', $tutor->fresh()->card_prefix);
 
-        $this->post("/admin/tutors/{$tutor->id}/cards", ['count' => 30])->assertSessionHasNoErrors();
-        $this->post("/admin/tutors/{$tutor->id}/cards", ['count' => 5])->assertSessionHasNoErrors();
-
-        $numbers = IdCard::query()->withoutGlobalScope('tenant')->orderBy('sequence')->pluck('number');
-        $this->assertCount(35, $numbers);
-        $this->assertSame('SSM0001', $numbers->first());
-        $this->assertSame('SSM0035', $numbers->last());
-
-        // The prefix cannot change now
-        $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'ABC'])->assertSessionHasErrors('prefix');
-
-        // Download 25: the first 25 not printed
-        $first = $this->getJson("/admin/tutors/{$tutor->id}/cards/download?count=25")
+        // Download 9: ST001 ... ST009, with the design
+        $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 9])
             ->assertOk()
-            ->assertJsonCount(25, 'numbers')
-            ->assertJsonPath('numbers.0', 'SSM0001')
+            ->assertJsonCount(9, 'numbers')
+            ->assertJsonPath('numbers.0', 'ST001')
+            ->assertJsonPath('numbers.8', 'ST009')
             ->assertJsonPath('design.layout.qr.size', fn ($size) => (float) $size === 26.0)
-            ->json('numbers');
+            ->assertJsonPath('stats.free', 9);
 
-        $this->postJson("/admin/tutors/{$tutor->id}/cards/printed", ['numbers' => $first])
+        // The next download starts after them: never the same card twice
+        $second = $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 991])
             ->assertOk()
-            ->assertJsonPath('stats.printed', 25)
-            ->assertJsonPath('stats.not_printed', 10);
+            ->json('numbers');
+        $this->assertSame('ST010', $second[0]);
+        $this->assertSame('ST100', $second[90]);
+        $this->assertSame('ST999', $second[989]);
+        $this->assertSame('ST1000', $second[990]);
 
-        // Next download continues
-        $this->getJson("/admin/tutors/{$tutor->id}/cards/download?count=25")
-            ->assertJsonCount(10, 'numbers')
-            ->assertJsonPath('numbers.0', 'SSM0026');
+        $this->assertSame(1000, IdCard::query()->withoutGlobalScope('tenant')->count());
+        $this->assertSame(1000, IdCard::query()->withoutGlobalScope('tenant')->distinct()->count('number'));
 
-        // Print again from 3
-        $this->getJson("/admin/tutors/{$tutor->id}/cards/download?count=2&from=3")
-            ->assertJsonPath('numbers', ['SSM0003', 'SSM0004']);
+        // The prefix cannot change now, and the old GET download is gone
+        $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'ABC'])->assertSessionHasErrors('prefix');
+        $this->getJson("/admin/tutors/{$tutor->id}/cards/download?count=5")->assertStatus(405);
 
-        $this->get("/admin/tutors/{$tutor->id}")->assertOk()->assertSee('SSM0035');
+        $this->get("/admin/tutors/{$tutor->id}")->assertOk()->assertSee('ST1001');
+    }
+
+    public function test_the_tutor_sees_the_card_stock_and_who_to_call(): void
+    {
+        $teacher = $this->user('94771234567');
+        $tutor = $teacher->tenant;
+        $this->actingAs($this->user('94770000000', admin: true));
+        $this->put("/admin/tutors/{$tutor->id}/prefix", ['prefix' => 'ST']);
+        $this->postJson("/admin/tutors/{$tutor->id}/cards/download", ['count' => 14]);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($teacher->createToken('app')->plainTextToken)->getJson('/api/v1/me')
+            ->assertJsonPath('tenant.card_stock.free', 14)
+            ->assertJsonPath('tenant.card_stock.low', true)
+            ->assertJsonPath('tenant.card_stock.contact', '0768971213');
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher)->get('/students')->assertOk()
+            ->assertSee('14')
+            ->assertSee('0768971213');
     }
 
     public function test_two_tutors_cannot_share_a_prefix(): void

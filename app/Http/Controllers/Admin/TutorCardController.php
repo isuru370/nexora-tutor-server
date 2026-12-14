@@ -21,9 +21,8 @@ use Illuminate\View\View;
  *   GET  /admin/tutors/{tenant}                  prefix, design, generate, download
  *   PUT  /admin/tutors/{tenant}/prefix
  *   POST /admin/tutors/{tenant}/design           background upload and/or layout
- *   POST /admin/tutors/{tenant}/cards            generate {count}
- *   GET  /admin/tutors/{tenant}/cards/download   ?count=25[&from=1]  numbers + design (JSON)
- *   POST /admin/tutors/{tenant}/cards/printed    {numbers[]}  after the ZIP was made
+ *   POST /admin/tutors/{tenant}/cards/download   {count}  makes + locks the next cards,
+ *                                                numbers + design (JSON) for the ZIP
  */
 class TutorCardController extends Controller
 {
@@ -50,7 +49,7 @@ class TutorCardController extends Controller
         $cards = IdCard::query()->withoutGlobalScope('tenant')
             ->whereIn('tenant_id', $ids)
             ->groupBy('tenant_id')
-            ->selectRaw('tenant_id, COUNT(*) as total, SUM(CASE WHEN printed_at IS NULL THEN 1 ELSE 0 END) as not_printed')
+            ->selectRaw('tenant_id, COUNT(*) as total, SUM(CASE WHEN student_id IS NULL AND disabled_at IS NULL AND printed_at IS NOT NULL THEN 1 ELSE 0 END) as free')
             ->get()
             ->keyBy('tenant_id');
 
@@ -59,7 +58,7 @@ class TutorCardController extends Controller
             'classes' => $classes[$t->id] ?? 0,
             'students' => $students[$t->id] ?? 0,
             'cards' => (int) ($cards[$t->id]->total ?? 0),
-            'not_printed' => (int) ($cards[$t->id]->not_printed ?? 0),
+            'free' => (int) ($cards[$t->id]->free ?? 0),
             'updated_at' => self::lastUpdate($t),
         ]);
 
@@ -103,6 +102,7 @@ class TutorCardController extends Controller
             'logo' => \App\Models\Image::for(\App\Models\Image::LOGO, $tenant->id),
             'notices' => \App\Models\TutorNotice::query()->where('tenant_id', $tenant->id)->latest('id')->limit(10)->get(),
             'stats' => $this->cards->stats($tenant),
+            'nextNumber' => $this->cards->nextNumber($tenant),
             'counts' => [
                 'classes' => TutorClass::query()->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->count(),
                 'students' => Student::query()->withoutGlobalScope('tenant')->where('tenant_id', $tenant->id)->count(),
@@ -170,39 +170,22 @@ class TutorCardController extends Controller
             : back()->with('status', 'Design saved.');
     }
 
-    public function generate(Request $request, Tenant $tenant): RedirectResponse
-    {
-        $request->validate(['count' => ['required', 'integer', 'min:1', 'max:'.CardService::MAX_PER_GENERATE]]);
-        $numbers = $this->cards->generate($tenant, (int) $request->input('count'));
-
-        return back()->with('status', $numbers->count().' cards made: '.$numbers->first().' to '.$numbers->last().'.');
-    }
-
+    /**
+     * Make the next {count} cards, lock them, and give the numbers + design
+     * to the browser, which draws the PNGs and the ZIP. A card is downloaded
+     * only once: the next download starts after it.
+     */
     public function download(Request $request, Tenant $tenant): JsonResponse
     {
-        $request->validate([
-            'count' => ['required', 'integer', 'min:1', 'max:'.CardService::MAX_PER_GENERATE],
-            'from' => ['nullable', 'integer', 'min:1'],
-        ]);
+        $request->validate(['count' => ['required', 'integer', 'min:1', 'max:'.CardService::MAX_PER_GENERATE]]);
 
-        $from = $request->filled('from') ? (int) $request->input('from') : null;
+        $numbers = $this->cards->issue($tenant, (int) $request->input('count'));
 
         return response()->json([
-            'numbers' => $this->cards->forDownload($tenant, (int) $request->input('count'), $from),
+            'numbers' => $numbers,
             'design' => $this->designJson($tenant->cardDesign ?? new CardDesign(['width_mm' => 85.6, 'height_mm' => 54.0])),
+            'stats' => $this->cards->stats($tenant),
         ]);
-    }
-
-    public function printed(Request $request, Tenant $tenant): JsonResponse
-    {
-        $data = $request->validate([
-            'numbers' => ['required', 'array', 'max:'.CardService::MAX_PER_GENERATE],
-            'numbers.*' => ['string', 'max:50'],
-        ]);
-
-        $this->cards->markPrinted($tenant, $data['numbers']);
-
-        return response()->json(['stats' => $this->cards->stats($tenant)]);
     }
 
     private function designJson(CardDesign $design): array
