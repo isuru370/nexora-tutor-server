@@ -433,6 +433,9 @@ class DemoData extends Command
         usort($this->jobs, fn ($a, $b) => $a[0] <=> $b[0]);
         $bar = $this->output->createProgressBar(count($this->jobs));
         foreach ($this->jobs as [$time, $job]) {
+            if ($time->gt($this->realNow)) {
+                continue;               // nothing in the future
+            }
             $this->at($time);
             $job();
             $bar->advance();
