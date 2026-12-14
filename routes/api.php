@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
 
     // Login (no token yet). Per-IP limit on top of the per-number OTP limit.
-    Route::prefix('auth/otp')->middleware('throttle:10,1')->group(function () {
+    Route::prefix('auth/otp')->middleware('throttle:login-code')->group(function () {
         Route::post('request', [AuthController::class, 'requestOtp']);
         Route::post('verify', [AuthController::class, 'verifyOtp']);
     });
@@ -34,15 +34,15 @@ Route::prefix('v1')->group(function () {
         Route::get('me/logo', [ProfileController::class, 'logo']);
         Route::post('me/logo', [ProfileController::class, 'saveLogo']);
         Route::delete('me/logo', [ProfileController::class, 'deleteLogo']);
-        Route::post('me/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1');
-        Route::post('me/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1');
+        Route::post('me/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:send-code');
+        Route::post('me/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:check-code');
         Route::post('me/notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice');
 
         // Approved tutors only (403 with "stage" otherwise)
         Route::middleware('approved')->group(function () {
             // SMS sender ID: accept the prices, then the bank receipt
             Route::post('me/sms-sender', [ProfileController::class, 'requestSender']);
-            Route::post('me/sms-sender/receipt', [ProfileController::class, 'uploadReceipt'])->middleware('throttle:10,1');
+            Route::post('me/sms-sender/receipt', [ProfileController::class, 'uploadReceipt'])->middleware('throttle:receipt');
 
             Route::get('category-types', [CategoryTypeController::class, 'index']);
             Route::post('category-types', [CategoryTypeController::class, 'store']);

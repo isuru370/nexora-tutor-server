@@ -25,9 +25,9 @@ Route::get('/', fn () => redirect()->route(match (true) {
 
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
-    Route::post('login', [LoginController::class, 'sendCode'])->middleware('throttle:10,1');
+    Route::post('login', [LoginController::class, 'sendCode'])->middleware('throttle:login-code');
     Route::get('login/verify', [LoginController::class, 'showVerify'])->name('login.verify');
-    Route::post('login/verify', [LoginController::class, 'verify'])->middleware('throttle:10,1');
+    Route::post('login/verify', [LoginController::class, 'verify'])->middleware('throttle:login-code');
 });
 
 Route::middleware(['auth', 'tenant'])->group(function () {
@@ -40,8 +40,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::get('profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
     Route::get('profile/logo', [ProfileController::class, 'logo'])->name('profile.logo');
-    Route::post('profile/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1')->name('profile.email.send');
-    Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1')->name('profile.email.verify');
+    Route::post('profile/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:send-code')->name('profile.email.send');
+    Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:check-code')->name('profile.email.verify');
     Route::get('waiting', [ProfileController::class, 'waiting'])->name('waiting');
     Route::post('notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice')->name('notices.read');
 
@@ -50,7 +50,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('sms-sender', [SmsSenderController::class, 'show'])->name('sender.show');
         Route::post('sms-sender', [SmsSenderController::class, 'start'])->name('sender.start');
         Route::get('sms-sender/pay', [SmsSenderController::class, 'pay'])->name('sender.pay');
-        Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:10,1')->name('sender.receipt');
+        Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:receipt')->name('sender.receipt');
 
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
@@ -77,8 +77,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 // 2nd step every admin login: code by email
 Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('verify', [AdminLoginController::class, 'show'])->name('verify');
-    Route::post('verify', [AdminLoginController::class, 'verify'])->middleware('throttle:10,1');
-    Route::post('verify/send', [AdminLoginController::class, 'send'])->middleware('throttle:5,1')->name('verify.send');
+    Route::post('verify', [AdminLoginController::class, 'verify'])->middleware('throttle:check-code');
+    Route::post('verify/send', [AdminLoginController::class, 'send'])->middleware('throttle:send-code')->name('verify.send');
 });
 
 Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->group(function () {
