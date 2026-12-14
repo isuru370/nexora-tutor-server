@@ -54,7 +54,17 @@ class ClassController extends Controller
             ->limit(8)
             ->get();
 
-        return view('classes.show', ['class' => $class, 'upcoming' => $upcoming]);
+        // Students of each category
+        $students = \App\Models\Enrollment::query()
+            ->where('tutor_class_id', $class->id)
+            ->where('enrollments.is_active', true)
+            ->with('student.grade', 'feeOption')
+            ->get()
+            ->filter(fn ($e) => $e->student)
+            ->sortBy(fn ($e) => $e->student->initial_name)
+            ->groupBy('class_category_id');
+
+        return view('classes.show', ['class' => $class, 'upcoming' => $upcoming, 'students' => $students]);
     }
 
     public function destroy(int $class): RedirectResponse

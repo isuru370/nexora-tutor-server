@@ -74,6 +74,13 @@ class EnrollmentController extends Controller
         );
         $enrollment->load('tutorClass', 'category');
 
+        // Added from the class page: back there
+        if ($request->input('back') === 'class') {
+            return redirect()
+                ->route('classes.show', $enrollment->tutor_class_id)
+                ->with('status', $model->initial_name.' added to '.$enrollment->category?->name.'.');
+        }
+
         return redirect()
             ->route('enrollments.create', $model->id)
             ->with('status', $model->initial_name.' added to '.$enrollment->tutorClass?->name.' · '.$enrollment->category?->name.'.');

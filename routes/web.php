@@ -75,6 +75,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
         Route::get('students', [StudentController::class, 'index'])->name('students.index');
         Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
+        Route::get('students/find', [StudentController::class, 'find'])->name('students.find');
         Route::post('students', [StudentController::class, 'store'])->name('students.store');
         Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student')->name('students.show');
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');

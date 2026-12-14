@@ -53,6 +53,35 @@ class StudentController extends Controller
         return redirect()->route('students.create')->with('saved_student', $student->id);
     }
 
+    /** GET /students/find?q=  quick search for popups (name, card, parent mobile or a scanned QR) */
+    public function find(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $q = trim((string) $request->input('q'));
+        if (str_starts_with($q, '{')) {
+            $q = (string) \App\Support\CardNumber::normalize($q);
+        }
+        if (mb_strlen($q) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $students = StudentQuery::search($q)->where('is_active', true)->limit(8)->get();
+        $joined = \App\Models\Enrollment::query()
+            ->whereIn('student_id', $students->pluck('id'))
+            ->get(['student_id', 'class_category_id'])
+            ->groupBy('student_id')
+            ->map(fn ($rows) => $rows->pluck('class_category_id')->values());
+
+        return response()->json(['data' => $students->map(fn (Student $s) => [
+            'id' => $s->id,
+            'name' => $s->initial_name,
+            'card' => $s->card_number,
+            'grade' => $s->grade?->name,
+            'photo' => $s->hasPhoto() ? route('students.photo', $s->id).'?v='.$s->photo_updated_at->timestamp : null,
+            'letter' => strtoupper(mb_substr(preg_replace('/^([A-Za-z]\.\s*)+/', '', $s->initial_name) ?: $s->initial_name, 0, 1)),
+            'joined' => $joined->get($s->id, collect())->all(),
+        ])->values()]);
+    }
+
     public function show(int $student): View
     {
         $model = Student::query()->with('grade')->findOrFail($student);

@@ -76,4 +76,50 @@ class WebEnrollmentTest extends TestCase
             'class_category_id' => $revision['id'], 'free_card' => '0',
         ])->assertSessionHasErrors('fee_option_id');
     }
+
+    public function test_add_a_student_from_the_class_page(): void
+    {
+        $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
+        $teacher = User::create(['tenant_id' => $tenant->id, 'mobile' => '94771234567', 'name' => 'Saman'])->fresh();
+        Sanctum::actingAs($teacher);
+
+        $class = $this->postJson('/api/v1/classes', [
+            'name' => 'Grade 11 Maths', 'grade' => '11', 'subject' => 'Maths',
+            'categories' => [[
+                'name' => 'Theory', 'fee_type' => 'monthly', 'start_month' => '2027-01', 'end_month' => '2027-12',
+                'schedules' => [['day_of_week' => 6, 'start_time' => '08:00', 'end_time' => '10:00']],
+                'fee_options' => [['name' => 'Normal', 'amount' => 2000]],
+            ]],
+        ])->assertCreated()->json('data');
+        $theory = $class['categories'][0];
+
+        $studentId = DB::table('students')->insertGetId([
+            'tenant_id' => $tenant->id, 'client_uuid' => (string) Str::uuid(), 'card_number' => 'ST001',
+            'initial_name' => 'K. Perera', 'gender' => 'male', 'guardian_mobile' => '94771111111',
+            'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher);
+
+        $this->get("/classes/{$class['id']}")->assertOk()->assertSee('Add student')->assertSee('No students yet.');
+
+        // Find by name, card or a scanned QR
+        $this->getJson('/students/find?q=pere')->assertJsonPath('data.0.card', 'ST001')->assertJsonPath('data.0.joined', []);
+        $this->getJson('/students/find?q='.urlencode('{"name":"nexora_tutor","qr_code":"ST001"}'))->assertJsonPath('data.0.id', $studentId);
+        $this->getJson('/students/find?q=x')->assertJsonCount(0, 'data');
+
+        $this->from("/classes/{$class['id']}")->post("/students/{$studentId}/classes", [
+            'back' => 'class', 'class_category_id' => $theory['id'], 'fee_option_id' => $theory['fee_options'][0]['id'], 'free_card' => '0',
+        ])->assertRedirect("/classes/{$class['id']}")->assertSessionHas('status', 'K. Perera added to Theory.');
+
+        $this->get("/classes/{$class['id']}")->assertSee('K. Perera')->assertSee('ST001');
+        $this->getJson('/students/find?q=ST001')->assertJsonPath('data.0.joined', [$theory['id']]);
+
+        // Twice: the error shows on the class page
+        $this->from("/classes/{$class['id']}")->post("/students/{$studentId}/classes", [
+            'back' => 'class', 'class_category_id' => $theory['id'], 'fee_option_id' => $theory['fee_options'][0]['id'],
+        ])->assertRedirect("/classes/{$class['id']}")->assertSessionHasErrors('class_category_id');
+    }
 }
