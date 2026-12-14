@@ -73,8 +73,7 @@
             <div class="mt-5 flex flex-wrap gap-2 print:hidden">
                 <button type="button" @click="open = false" class="flex-1 rounded-xl px-4 py-3 font-medium ring-1 ring-navy-100 hover:bg-navy-50">Cancel</button>
                 <button type="button" x-show="html" @click="window.print()" class="flex-1 rounded-xl px-4 py-3 font-semibold ring-1 ring-navy-100 hover:bg-navy-50">Print</button>
-                {{-- Add to class page comes in the next step: the student's page for now --}}
-                <a href="{{ route('students.show', $saved->id) }}" class="flex-1 rounded-xl bg-navy-900 px-4 py-3 text-center font-semibold text-white hover:bg-navy-700">Add to class</a>
+                <a href="{{ route('enrollments.create', $saved->id) }}" class="flex-1 rounded-xl bg-navy-900 px-4 py-3 text-center font-semibold text-white hover:bg-navy-700">Add to class</a>
             </div>
         </div>
     </div>

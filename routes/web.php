@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\AdmissionController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\EnrollmentController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
 use App\Http\Controllers\Web\ReceiptController;
@@ -79,6 +80,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
         Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
+
+        // Add to class
+        Route::get('students/{student}/classes', [EnrollmentController::class, 'create'])->whereNumber('student')->name('enrollments.create');
+        Route::post('students/{student}/classes', [EnrollmentController::class, 'store'])->whereNumber('student')->name('enrollments.store');
 
         // Admissions and receipts
         Route::get('admissions', [AdmissionController::class, 'index'])->name('admissions.index');
