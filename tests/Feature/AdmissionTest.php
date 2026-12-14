@@ -231,40 +231,41 @@ class AdmissionTest extends TestCase
         $this->assertCount(1, $sms->sent);
     }
 
-    public function test_students_who_still_owe_admissions(): void
+    public function test_students_who_paid_no_admission_yet(): void
     {
         $teacher = $this->teacher();
         Sanctum::actingAs($teacher);
-        [$fee, $card] = $this->admissions();
+        // Two choices: normal fee or a Rs. 0 offer
+        $normal = $this->postJson('/api/v1/admissions', ['name' => 'Student Register Admission', 'amount' => 500])->json('data.id');
+        $offer = $this->postJson('/api/v1/admissions', ['name' => 'Offer Student Registration', 'amount' => 0])->json('data.id');
         $this->postJson('/api/v1/admissions', ['name' => 'Card replace fee', 'amount' => 150, 'type' => 'card_replace']);
 
-        $kasun = $this->student($teacher, 'ST001');
-        $nimal = $this->student($teacher, 'ST002');
-        \Illuminate\Support\Facades\DB::table('students')->where('id', $nimal->id)->update(['initial_name' => 'N. Silva']);
+        $kasun = $this->student($teacher, 'ST003');
+        $darshani = $this->student($teacher, 'ST004');
+        $suni = $this->student($teacher, 'ST005');
+        \Illuminate\Support\Facades\DB::table('students')->where('id', $suni->id)->update(['initial_name' => 'Suni Perera']);
 
-        // Kasun paid the admission fee, not the card fee; Nimal paid both
+        // Darshani paid the normal fee, Suni took the offer; Kasun paid nothing
         $this->postJson('/api/v1/receipts/admissions', [
-            'client_uuid' => (string) Str::uuid(), 'student_id' => $kasun->id, 'items' => [['admission_id' => $fee]],
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $darshani->id, 'items' => [['admission_id' => $normal]],
         ])->assertCreated();
         $this->postJson('/api/v1/receipts/admissions', [
-            'client_uuid' => (string) Str::uuid(), 'student_id' => $nimal->id, 'items' => [['admission_id' => $fee], ['admission_id' => $card]],
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $suni->id, 'items' => [['admission_id' => $offer]],
         ])->assertCreated();
 
         $this->getJson('/api/v1/admissions/unpaid')
             ->assertOk()
             ->assertJsonPath('students', 1)
-            ->assertJsonPath('data.0.student.card_number', 'ST001')
-            ->assertJsonCount(1, 'data.0.admissions')
-            ->assertJsonPath('data.0.admissions.0.name', 'Card fee')
-            ->assertJsonPath('total', fn ($v) => (float) $v === 200.0);
+            ->assertJsonPath('data.0.student.card_number', 'ST003')
+            ->assertJsonCount(2, 'data.0.admissions');
 
         // A cancelled receipt counts as not paid
-        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('student_id', $nimal->id)->update(['cancelled_at' => now()]);
+        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('student_id', $suni->id)->update(['cancelled_at' => now()]);
         $this->getJson('/api/v1/admissions/unpaid')->assertJsonPath('students', 2);
 
         // Search by name or (scanned) card
-        $this->getJson('/api/v1/admissions/unpaid?search=silva')->assertJsonPath('students', 1)->assertJsonPath('data.0.student.card_number', 'ST002');
-        $this->getJson('/api/v1/admissions/unpaid?search='.urlencode('{"name":"nexora_tutor","qr_code":"st001"}'))->assertJsonPath('students', 1);
+        $this->getJson('/api/v1/admissions/unpaid?search=suni')->assertJsonPath('students', 1)->assertJsonPath('data.0.student.card_number', 'ST005');
+        $this->getJson('/api/v1/admissions/unpaid?search='.urlencode('{"name":"nexora_tutor","qr_code":"st003"}'))->assertJsonPath('students', 1);
     }
 
     private function teacher(string $mobile = '94771234567', string $name = 'Saman Sir Maths'): User

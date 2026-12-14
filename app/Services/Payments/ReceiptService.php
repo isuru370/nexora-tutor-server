@@ -233,7 +233,9 @@ class ReceiptService
     }
 
     /**
-     * Students who still owe active "new student" admissions.
+     * Students who have not paid ANY "new student" admission yet.
+     * The tutor's admissions are choices (e.g. normal fee or an offer):
+     * paying one of them (even a Rs. 0 offer) is enough.
      *
      * @return array<int, array{student: Student, admissions: \Illuminate\Support\Collection<int, Admission>, total: float}>
      */
@@ -276,11 +278,10 @@ class ReceiptService
 
         $out = [];
         foreach ($students as $student) {
-            $owed = $admissions->reject(fn (Admission $a) => isset($paid[$student->id][$a->id]))->values();
-            if ($owed->isEmpty()) {
+            if (! empty($paid[$student->id])) {
                 continue;
             }
-            $out[] = ['student' => $student, 'admissions' => $owed, 'total' => (float) $owed->sum('amount')];
+            $out[] = ['student' => $student, 'admissions' => $admissions, 'total' => (float) $admissions->min('amount')];
             if (count($out) >= $limit) {
                 break;
             }
