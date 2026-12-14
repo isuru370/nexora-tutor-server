@@ -226,7 +226,7 @@ class DemoData extends Command
         // Most joined in April-May, the rest later (in date order)
         $dates = [];
         foreach (self::NAMES as $i => $full) {
-            $dates[] = $start->addDays($i < 30 ? mt_rand(0, 45) : mt_rand(46, $daysToJoin))->setTime(mt_rand(8, 18), mt_rand(0, 59));
+            $dates[] = $start->addDays($i < 30 ? mt_rand(0, min(45, $daysToJoin)) : mt_rand(min(46, $daysToJoin), $daysToJoin))->setTime(mt_rand(8, 18), mt_rand(0, 59));
         }
         sort($dates);
 

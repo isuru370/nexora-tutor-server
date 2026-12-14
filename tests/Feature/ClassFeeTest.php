@@ -107,7 +107,7 @@ class ClassFeeTest extends TestCase
             ->assertJsonPath('classes.0.fee.label', 'January fee paid');
 
         // Cancel the receipt: January is not paid again
-        $receipt = \App\Models\Receipt::query()->firstOrFail();
+        $receipt = \App\Models\Receipt::query()->withoutGlobalScope('tenant')->firstOrFail();
         app(\App\Services\Payments\ReceiptService::class)->cancel($receipt, $this->teacher, 'Wrong');
         $this->postJson('/api/v1/attendance/scan', ['card' => 'ST001'])->assertJsonPath('classes.0.fee.label', 'January fee not paid');
     }

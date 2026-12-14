@@ -77,7 +77,7 @@ class ReportsTest extends TestCase
 
         // Monthly income
         $this->get('/reports/income?month=2027-01')->assertOk()
-            ->assertSee('Total received')->assertSee('Rs. 2,600.00')->assertSee('Bank transfer')->assertSee('Acc 2028 AL · Theory');
+            ->assertSee('Income')->assertSee('Profit')->assertSee('Rs. 2,600.00')->assertSee('Bank transfer')->assertSee('Acc 2028 AL · Theory');
         $this->get('/reports/income?month=2027-02')->assertSee('No class fees this month.');
 
         // Daily attendance (date range)
