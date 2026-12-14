@@ -10,7 +10,15 @@ class Admission extends Model
 {
     use BelongsToTenant;
 
-    protected $fillable = ['name', 'amount', 'is_active', 'sort_order'];
+    /** Shown in the new student popup */
+    public const NEW_STUDENT = 'new_student';
+
+    /** Shown on the Replace card page */
+    public const CARD_REPLACE = 'card_replace';
+
+    public const TYPES = [self::NEW_STUDENT, self::CARD_REPLACE];
+
+    protected $fillable = ['name', 'amount', 'type', 'is_active', 'sort_order'];
 
     protected function casts(): array
     {
@@ -28,6 +36,7 @@ class Admission extends Model
             'id' => $this->id,
             'name' => $this->name,
             'amount' => (float) $this->amount,
+            'type' => $this->type ?? self::NEW_STUDENT,
             'is_active' => $this->is_active,
         ];
     }

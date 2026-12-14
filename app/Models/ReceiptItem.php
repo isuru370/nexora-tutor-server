@@ -13,6 +13,7 @@ class ReceiptItem extends Model
 
     public const ADMISSION = 'admission';
     public const CLASS_FEE = 'class_fee';
+    public const CARD_REPLACE = 'card_replace';
 
     protected $fillable = ['receipt_id', 'student_id', 'kind', 'admission_id', 'item_key', 'description', 'amount'];
 

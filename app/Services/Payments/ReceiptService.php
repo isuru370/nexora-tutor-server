@@ -87,6 +87,25 @@ class ReceiptService
     }
 
     /**
+     * Fee for a new card (card_replace admissions). The key holds the new
+     * card, so charging the same new card twice shows as a duplicate.
+     *
+     * @param  \Illuminate\Support\Collection<int, Admission>  $admissions
+     */
+    public function payCardReplace(Student $student, $admissions, string $newCard, string $clientUuid, ?User $by = null): Receipt
+    {
+        $lines = $admissions->map(fn (Admission $a) => [
+            'kind' => ReceiptItem::CARD_REPLACE,
+            'admission_id' => $a->id,
+            'item_key' => 'card_replace:'.$newCard,
+            'description' => $a->name.' ('.$newCard.')',
+            'amount' => round((float) $a->amount, 2),
+        ])->values()->all();
+
+        return $this->create($student, $lines, $clientUuid, $by, null, null);
+    }
+
+    /**
      * Receipt SMS to the parent, only when the tutor turned it on AND has an
      * approved sender ID (never in Nexora's name). A failed SMS does not
      * stop the payment.
@@ -225,6 +244,7 @@ class ReceiptService
             ->keyBy('admission_id');
 
         return Admission::query()
+            ->where('type', Admission::NEW_STUDENT)
             ->where(fn ($q) => $q->where('is_active', true)->orWhereIn('id', $paid->keys()))
             ->orderBy('sort_order')->orderBy('name')
             ->get()

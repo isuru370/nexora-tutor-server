@@ -11,16 +11,21 @@ use Illuminate\Validation\Rule;
 /**
  * The tutor's admission items.
  *
- *   GET  /api/v1/admissions              all (active and inactive)
- *   POST /api/v1/admissions              {name, amount, is_active}
- *   PUT  /api/v1/admissions/{id}         {name, amount, is_active}
+ *   GET  /api/v1/admissions[?type=]      all (active and inactive)
+ *   POST /api/v1/admissions              {name, amount, type, is_active}
+ *   PUT  /api/v1/admissions/{id}         {name, amount, type, is_active}
+ *
+ *   type: new_student (new student popup) | card_replace (Replace card page)
  */
 class AdmissionController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => Admission::query()->orderBy('sort_order')->orderBy('name')->get()->map->toApi()->values(),
+            'data' => Admission::query()
+                ->when($request->filled('type'), fn ($q) => $q->where('type', $request->input('type')))
+                ->orderBy('sort_order')->orderBy('name')
+                ->get()->map->toApi()->values(),
         ]);
     }
 
@@ -50,6 +55,7 @@ class AdmissionController extends Controller
                 Rule::unique('admissions', 'name')->where('tenant_id', $tenantId)->ignore($admission?->id),
             ],
             'amount' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'type' => ['nullable', Rule::in(Admission::TYPES)],
             'is_active' => ['nullable', 'boolean'],
         ];
     }
@@ -59,6 +65,7 @@ class AdmissionController extends Controller
         $data = $request->validate(self::rules($admission), ['name.unique' => 'You already have an admission with this name.']);
         $data['name'] = trim($data['name']);
         $data['is_active'] = $request->has('is_active') ? $request->boolean('is_active') : ($admission?->is_active ?? true);
+        $data['type'] = $data['type'] ?? $admission?->type ?? Admission::NEW_STUDENT;
 
         return $data;
     }

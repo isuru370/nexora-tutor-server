@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CardReplaceController;
 use App\Http\Controllers\Api\V1\AdmissionController;
 use App\Http\Controllers\Api\V1\CategoryTypeController;
 use App\Http\Controllers\Api\V1\ReceiptController;
@@ -54,6 +55,9 @@ Route::prefix('v1')->group(function () {
             Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission');
             Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
             Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
+
+            // Replace card: reason + fee (needs internet)
+            Route::post('cards/replace', CardReplaceController::class);
 
             // Students in classes
             Route::post('enrollments', [EnrollmentController::class, 'store']);
