@@ -59,6 +59,11 @@ class EnrollmentTest extends TestCase
             ->assertJsonPath('data.amount', fn ($v) => (float) $v === 0.0);
 
         $this->getJson("/api/v1/students/{$studentId}/enrollments")->assertJsonCount(2, 'data');
+
+        // The whole list for offline attendance
+        $this->getJson('/api/v1/enrollments')
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.student_id', $studentId);
     }
 
     public function test_offline_student_by_phone_id_and_other_tutors_classes(): void

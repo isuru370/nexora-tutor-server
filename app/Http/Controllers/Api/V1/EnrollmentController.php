@@ -77,6 +77,26 @@ class EnrollmentController extends Controller
         return response()->json(['data' => $enrollment->toApi()], 201);
     }
 
+    /** GET /api/v1/enrollments  every active one (the phone keeps a copy for offline attendance) */
+    public function index(): JsonResponse
+    {
+        return response()->json([
+            'data' => Enrollment::query()
+                ->where('is_active', true)
+                ->join('students', 'students.id', '=', 'enrollments.student_id')
+                ->get(['enrollments.id', 'enrollments.student_id', 'students.client_uuid as student_client_uuid',
+                    'enrollments.tutor_class_id', 'enrollments.class_category_id', 'enrollments.free_card'])
+                ->map(fn ($e) => [
+                    'id' => $e->id,
+                    'student_id' => $e->student_id,
+                    'student_client_uuid' => $e->student_client_uuid,
+                    'class_id' => $e->tutor_class_id,
+                    'category_id' => $e->class_category_id,
+                    'free_card' => (bool) $e->free_card,
+                ])->values(),
+        ]);
+    }
+
     public function forStudent(int $student): JsonResponse
     {
         $model = Student::query()->findOrFail($student);

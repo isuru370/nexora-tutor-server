@@ -74,6 +74,7 @@ Route::prefix('v1')->group(function () {
             Route::post('attendance', [AttendanceController::class, 'store']);
 
             // Students in classes
+            Route::get('enrollments', [EnrollmentController::class, 'index']);
             Route::post('enrollments', [EnrollmentController::class, 'store']);
             Route::get('students/{student}/enrollments', [EnrollmentController::class, 'forStudent'])->whereNumber('student');
             Route::get('receipts', [ReceiptController::class, 'index']);
