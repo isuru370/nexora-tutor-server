@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services\Reports;
+
+use App\Models\Attendance;
+use App\Models\ClassCategory;
+use App\Models\ClassSession;
+use App\Models\Enrollment;
+use App\Models\Receipt;
+use App\Models\ReceiptItem;
+use App\Models\Tenant;
+use App\Services\Payments\ClassFeeService;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * Reports (Sri Lanka time):
+ *   classMonth       one category, one month: who came each day + that month's fee
+ *   monthlyIncome    money received in a month: by type, class, payment method, day
+ *   dailyIncome      money received each day of a date range
+ *   dailyAttendance  each class day of a date range: came / absent
+ */
+class Reports
+{
+    public const TYPES = ['admission' => 'Admission', 'class_fee' => 'Class fee', 'card_replace' => 'Card replace'];
+
+    public static function tz(): string
+    {
+        return config('services.nexora.timezone', 'Asia/Colombo');
+    }
+
+    public static function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now(self::tz())->startOfDay();
+    }
+
+    // ------------------------------------------------------------------
+    // Monthly class attendance + fee (one category)
+    // ------------------------------------------------------------------
+
+    public function classMonth(int $categoryId, string $month): array
+    {
+        $category = ClassCategory::query()->with('tutorClass')->findOrFail($categoryId);
+        $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
+        $end = $start->endOfMonth();
+        $last = min($end->toDateString(), self::today()->toDateString());
+        $monthly = $category->fee_type === 'monthly';
+        $tenant = Tenant::query()->find($category->tenant_id);
+
+        // Class days held (not cancelled, not in the future)
+        $days = ClassSession::query()
+            ->where('class_category_id', $category->id)
+            ->where('status', '!=', ClassSession::CANCELLED)
+            ->whereBetween('date', [$start->toDateString(), $last])
+            ->orderBy('date')->orderBy('start_time')
+            ->get();
+
+        $enrollments = Enrollment::query()
+            ->where('class_category_id', $category->id)
+            ->where('enrollments.is_active', true)
+            ->where('created_at', '<=', $end->utc())
+            ->with('student:id,initial_name,card_number', 'feeOption')
+            ->get()
+            ->filter(fn ($e) => $e->student)
+            ->sortBy(fn ($e) => $e->student->card_number)
+            ->values();
+
+        $came = Attendance::query()
+            ->whereIn('class_session_id', $days->pluck('id'))
+            ->get(['student_id', 'class_session_id'])
+            ->map(fn ($a) => $a->student_id.'|'.$a->class_session_id)
+            ->flip();
+
+        // Fee items for this category: month (monthly) or class days (per class)
+        $items = ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.kind', ReceiptItem::CLASS_FEE)
+            ->where('receipt_items.class_category_id', $category->id)
+            ->when($monthly, fn ($q) => $q->whereDate('receipt_items.fee_month', $start->toDateString()))
+            ->when(! $monthly, fn ($q) => $q->whereIn('receipt_items.class_session_id', $days->pluck('id')))
+            ->get(['receipt_items.student_id', 'receipt_items.amount', 'receipts.paid_at'])
+            ->groupBy('student_id');
+
+        $rows = [];
+        foreach ($enrollments as $e) {
+            $joined = CarbonImmutable::parse($e->created_at)->setTimezone(self::tz())->toDateString();
+            $marks = [];
+            $in = $present = 0;
+            foreach ($days as $d) {
+                if ($d->date->toDateString() < $joined) {
+                    $marks[] = null;            // not in the class that day
+                    continue;
+                }
+                $in++;
+                $yes = $came->has($e->student_id.'|'.$d->id);
+                $present += $yes ? 1 : 0;
+                $marks[] = $yes;
+            }
+
+            $paid = $items->get($e->student_id, collect());
+            $amount = (float) $paid->sum('amount');
+            $lastPaid = $paid->max('paid_at');
+            $fee = (float) ($e->feeOption?->amount ?? 0);
+
+            $status = match (true) {
+                (bool) $e->free_card => 'free',
+                $monthly && $paid->isNotEmpty() => 'paid',
+                ! $monthly && $present > 0 && $paid->count() >= $present => 'paid',
+                ! $monthly && $paid->isNotEmpty() => 'part',
+                $present === 0 && ($tenant?->payment_no_attendance || ! $monthly) => 'no_attendance',
+                $fee <= 0 => 'no_fee',
+                default => 'unpaid',
+            };
+
+            $rows[] = [
+                'student_id' => $e->student_id,
+                'card' => $e->student->card_number,
+                'name' => $e->student->initial_name.($joined > $start->toDateString() ? ' (new)' : ''),
+                'marks' => $marks,
+                'came' => $present,
+                'absent' => $in - $present,
+                'percent' => $in > 0 ? round($present / $in * 100, 1) : 0.0,
+                'status' => $status,
+                'paid' => $amount,
+                'paid_on' => $lastPaid ? CarbonImmutable::parse($lastPaid, 'UTC')->setTimezone(self::tz())->format('d M') : null,
+                'alert' => $present > 0 && in_array($status, ['unpaid', 'part'], true),
+            ];
+        }
+
+        $rows = collect($rows);
+        $totalIn = $rows->sum(fn ($r) => $r['came'] + $r['absent']);
+
+        return [
+            'category' => $category,
+            'class' => $category->tutorClass,
+            'month' => $month,
+            'month_label' => $start->format('F Y'),
+            'monthly' => $monthly,
+            'days' => $days,
+            'rows' => $rows,
+            'per_day' => $days->map(fn ($d) => $rows->filter(fn ($r) => $came->has($r['student_id'].'|'.$d->id))->count())->values(),
+            'came' => $rows->sum('came'),
+            'absent' => $rows->sum('absent'),
+            'percent' => $totalIn > 0 ? round($rows->sum('came') / $totalIn * 100, 1) : 0.0,
+            'counts' => $rows->countBy('status'),
+            'alerts' => $rows->where('alert', true)->count(),
+            'collected' => (float) $rows->sum('paid'),
+        ];
+    }
+
+    // ------------------------------------------------------------------
+    // Income
+    // ------------------------------------------------------------------
+
+    /** Valid receipts paid between two local dates (inclusive) */
+    private function receipts(CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return Receipt::query()
+            ->with('items')
+            ->whereNull('cancelled_at')
+            ->where('paid_at', '>=', $from->startOfDay()->utc())
+            ->where('paid_at', '<', $to->addDay()->startOfDay()->utc())
+            ->orderBy('paid_at')
+            ->get();
+    }
+
+    /** One row a day: receipts, admission, class fee, card replace, total */
+    public function dailyIncome(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $receipts = $this->receipts($from, $to);
+        $byDay = $receipts->groupBy(fn ($r) => $r->paid_at->setTimezone(self::tz())->toDateString());
+
+        $rows = [];
+        for ($d = $from; $d->lte($to); $d = $d->addDay()) {
+            $list = $byDay->get($d->toDateString(), collect());
+            $items = $list->flatMap->items;
+            $row = ['date' => $d, 'receipts' => $list->count()];
+            foreach (array_keys(self::TYPES) as $kind) {
+                $row[$kind] = (float) $items->where('kind', $kind)->sum('amount');
+            }
+            $row['total'] = (float) $list->sum('total');
+            $rows[] = $row;
+        }
+
+        $rows = collect($rows);
+
+        return [
+            'rows' => $rows,
+            'totals' => collect(array_keys(self::TYPES))->mapWithKeys(fn ($k) => [$k => (float) $rows->sum($k)])
+                ->put('receipts', $rows->sum('receipts'))->put('total', (float) $rows->sum('total'))->all(),
+            'cancelled' => Receipt::query()->whereNotNull('cancelled_at')
+                ->where('paid_at', '>=', $from->startOfDay()->utc())->where('paid_at', '<', $to->addDay()->startOfDay()->utc())->count(),
+        ];
+    }
+
+    /** A month: the days, plus by class and by payment method */
+    public function monthlyIncome(string $month): array
+    {
+        $from = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
+        $to = $from->endOfMonth()->startOfDay();
+        $daily = $this->dailyIncome($from, $to);
+        $receipts = $this->receipts($from, $to);
+
+        $classFees = ReceiptItem::query()
+            ->whereIn('receipt_id', $receipts->pluck('id'))
+            ->where('kind', ReceiptItem::CLASS_FEE)
+            ->with('receipt:id')
+            ->get(['class_category_id', 'amount', 'receipt_id']);
+        $categories = ClassCategory::query()->with('tutorClass:id,name')
+            ->whereIn('id', $classFees->pluck('class_category_id')->filter()->unique())->get()->keyBy('id');
+
+        $byClass = $classFees->groupBy('class_category_id')->map(fn ($items, $id) => [
+            'name' => ($categories[$id]->tutorClass->name ?? 'Class').' · '.($categories[$id]->name ?? ''),
+            'payments' => $items->count(),
+            'total' => (float) $items->sum('amount'),
+        ])->sortByDesc('total')->values();
+
+        $byMethod = $receipts->groupBy(fn ($r) => $r->payment_method ?: 'cash')
+            ->map(fn ($list, $m) => ['name' => ClassFeeService::METHODS[$m] ?? $m, 'receipts' => $list->count(), 'total' => (float) $list->sum('total')])
+            ->sortByDesc('total')->values();
+
+        return $daily + ['by_class' => $byClass, 'by_method' => $byMethod, 'month_label' => $from->format('F Y')];
+    }
+
+    // ------------------------------------------------------------------
+    // Daily attendance (date range)
+    // ------------------------------------------------------------------
+
+    public function dailyAttendance(CarbonImmutable $from, CarbonImmutable $to, ?int $classId = null): array
+    {
+        $last = min($to->toDateString(), self::today()->toDateString());
+
+        $days = ClassSession::query()
+            ->with('tutorClass:id,name', 'category:id,name')
+            ->whereBetween('date', [$from->toDateString(), $last])
+            ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
+            ->orderBy('date')->orderBy('start_time')
+            ->get();
+
+        $present = Attendance::query()->whereIn('class_session_id', $days->pluck('id'))
+            ->selectRaw('class_session_id, count(*) as total')->groupBy('class_session_id')->pluck('total', 'class_session_id');
+
+        $enrollments = Enrollment::query()->where('enrollments.is_active', true)
+            ->whereIn('class_category_id', $days->pluck('class_category_id')->unique())
+            ->get(['class_category_id', 'created_at'])
+            ->groupBy('class_category_id');
+
+        $rows = $days->map(function (ClassSession $s) use ($present, $enrollments) {
+            $endOfDay = CarbonImmutable::parse($s->date->toDateString(), self::tz())->endOfDay()->utc();
+            $inClass = $enrollments->get($s->class_category_id, collect())->filter(fn ($e) => $e->created_at->lte($endOfDay))->count();
+            $came = (int) ($present[$s->id] ?? 0);
+            $cancelled = $s->status === ClassSession::CANCELLED;
+
+            return [
+                'session' => $s,
+                'in_class' => $inClass,
+                'came' => $came,
+                'absent' => $cancelled ? 0 : max(0, $inClass - $came),
+                'percent' => ! $cancelled && $inClass > 0 ? round($came / $inClass * 100, 1) : null,
+                'cancelled' => $cancelled,
+            ];
+        });
+
+        $held = $rows->where('cancelled', false);
+        $in = $held->sum('in_class');
+
+        return [
+            'rows' => $rows,
+            'held' => $held->count(),
+            'cancelled' => $rows->where('cancelled', true)->count(),
+            'came' => $held->sum('came'),
+            'absent' => $held->sum('absent'),
+            'percent' => $in > 0 ? round($held->sum('came') / $in * 100, 1) : 0.0,
+        ];
+    }
+}

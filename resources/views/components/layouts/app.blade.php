@@ -16,6 +16,7 @@
             ['classes.index', 'classes.*', 'Classes', 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],
             ['students.index', ['students.*', 'enrollments.create'], 'Students', 'M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0zM4 20a8 8 0 0 1 16 0'],
             ['enrollments.quick', 'enrollments.quick', 'Add to class', 'M15 19a6 6 0 0 0-12 0M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6'],
+            ['reports.show', 'reports.*', 'Reports', 'M4 19V5M4 19h16M8 15v-4M12 15V8M16 15v-6'],
             ['receipts.index', ['receipts.index', 'receipts.show'], 'Receipts', 'M9 14l2 2 4-4M7 3h10l2 3v15l-3-2-2 2-2-2-2 2-2-2-3 2V6z'],
             ['unpaid.index', ['unpaid.*', 'cards.report*'], 'Admission report', 'M12 8v4l2.5 2.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z'],
             ['cards.replace', ['cards.replace', 'cards.replace.*'], 'Replace card', 'M3 6h18v12H3zM3 10h18M7 15h3'],
