@@ -56,7 +56,21 @@ class ReceiptController extends Controller
             return response()->json(['receipt' => $data, 'html' => view('receipts._paper', ['receipt' => $data])->render()]);
         }
 
-        return redirect()->route('receipts.show', $receipt->id);
+        // Paid from the unpaid list: "Next" goes back there
+        return redirect()->route('receipts.show', array_filter([$receipt->id, 'next' => $request->input('back') === 'unpaid' ? 'unpaid' : null]));
+    }
+
+    /** Students who have not paid the admission yet */
+    public function unpaid(Request $request): View
+    {
+        $search = trim((string) $request->input('search'));
+        $rows = $this->receipts->unpaidAdmissions($search);
+
+        return view('unpaid.index', [
+            'rows' => $rows,
+            'search' => $search,
+            'total' => array_sum(array_column($rows, 'total')),
+        ]);
     }
 
     public function show(int $receipt): View

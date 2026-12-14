@@ -98,6 +98,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission')->name('admissions.update');
         Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
         Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('receipts.show');
+        Route::get('unpaid-admissions', [ReceiptController::class, 'unpaid'])->name('unpaid.index');
     });
 });
 

@@ -296,6 +296,38 @@ class AdmissionTest extends TestCase
         ];
     }
 
+    public function test_web_unpaid_admissions_list_and_pay(): void
+    {
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+        $normal = $this->postJson('/api/v1/admissions', ['name' => 'Student Register Admission', 'amount' => 500])->json('data.id');
+        $this->postJson('/api/v1/admissions', ['name' => 'Offer Student Registration', 'amount' => 0]);
+        $kasun = $this->student($teacher, 'ST003');
+        $paid = $this->student($teacher, 'ST004');
+        $this->postJson('/api/v1/receipts/admissions', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $paid->id, 'items' => [['admission_id' => $normal]],
+        ])->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher);
+
+        $this->get('/unpaid-admissions')->assertOk()
+            ->assertSee('ST003')->assertDontSee('ST004')
+            ->assertSee('From Rs. 0.00')
+            ->assertSee('Offer Student Registration');
+        $this->get('/unpaid-admissions?search=nobody')->assertSee('No unpaid student found');
+
+        // Pay from the list: receipt, "Next" back to the list
+        $response = $this->post("/students/{$kasun->id}/admissions", [
+            'client_uuid' => (string) Str::uuid(), 'admission_ids' => [$normal], 'back' => 'unpaid',
+        ]);
+        $receipt = Receipt::query()->withoutGlobalScope('tenant')->latest('id')->firstOrFail();
+        $response->assertRedirect("/receipts/{$receipt->id}?next=unpaid");
+        $this->get("/receipts/{$receipt->id}?next=unpaid")->assertSee(route('unpaid.index'));
+
+        $this->get('/unpaid-admissions')->assertSee('Everyone has paid');
+    }
+
     private function student(User $teacher, string $card = 'SSM001'): Student
     {
         $id = DB::table('students')->insertGetId([

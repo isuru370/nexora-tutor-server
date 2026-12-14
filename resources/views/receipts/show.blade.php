@@ -5,7 +5,7 @@
         <a href="{{ route('students.show', $receipt['student']['id']) }}" class="text-sm font-medium text-brand-700 hover:underline">&larr; {{ $receipt['student']['name'] }}</a>
         <div class="flex gap-2">
             <button type="button" onclick="window.print()" class="rounded-xl bg-navy-900 px-4 py-2 font-semibold text-white hover:bg-navy-700">Print</button>
-            <a href="{{ route('students.show', $receipt['student']['id']) }}" class="rounded-xl px-4 py-2 font-semibold ring-1 ring-navy-100 hover:bg-white">Next &rarr;</a>
+            <a href="{{ request('next') === 'unpaid' ? route('unpaid.index') : route('students.show', $receipt['student']['id']) }}" class="rounded-xl px-4 py-2 font-semibold ring-1 ring-navy-100 hover:bg-white">Next &rarr;</a>
         </div>
     </div>
 
