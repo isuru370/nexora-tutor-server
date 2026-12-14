@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\SmsPaymentController;
 use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\AdmissionController;
+use App\Http\Controllers\Web\CardReplaceController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\EnrollmentController;
@@ -81,6 +82,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
         Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
+
+        // Replace a card (needs the old card, the new card, a reason; fee or free)
+        Route::get('cards/replace', [CardReplaceController::class, 'create'])->name('cards.replace');
+        Route::post('cards/replace', [CardReplaceController::class, 'store'])->name('cards.replace.store');
 
         // Add to class
         Route::get('add-to-class', [EnrollmentController::class, 'quick'])->name('enrollments.quick');

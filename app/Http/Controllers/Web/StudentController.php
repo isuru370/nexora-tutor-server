@@ -60,11 +60,14 @@ class StudentController extends Controller
         if (str_starts_with($q, '{')) {
             $q = (string) \App\Support\CardNumber::normalize($q);
         }
-        if (mb_strlen($q) < 2) {
+        if (mb_strlen($q) < 2 && ! $request->boolean('exact')) {
             return response()->json(['data' => []]);
         }
 
-        $students = StudentQuery::search($q)->where('is_active', true)->limit(8)->get();
+        // ?exact=1: only this card number (replace card)
+        $students = $request->boolean('exact')
+            ? Student::query()->with('grade')->where('card_number', \App\Support\CardNumber::normalize($q))->limit(1)->get()
+            : StudentQuery::search($q)->where('is_active', true)->limit(8)->get();
         $joined = \App\Models\Enrollment::query()
             ->whereIn('student_id', $students->pluck('id'))
             ->get(['student_id', 'class_category_id'])

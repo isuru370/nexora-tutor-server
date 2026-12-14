@@ -90,6 +90,46 @@ class CardReplaceTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('new_card');
     }
 
+    public function test_replace_a_card_from_the_web(): void
+    {
+        $teacher = $this->teacher();
+        Sanctum::actingAs($teacher);
+        $cardFee = $this->postJson('/api/v1/admissions', ['name' => 'Card replace fee', 'amount' => 150, 'type' => 'card_replace'])->json('data.id');
+        $studentId = $this->student($teacher);
+
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher);
+
+        $this->get("/students/{$studentId}")->assertSee('Replace card');
+        $this->get('/cards/replace?card=ST001')->assertOk()->assertSee('Card replace fee')->assertSee('Rs. 150.00');
+
+        // The old card finds the student (typed or scanned)
+        $this->getJson('/students/find?exact=1&q=st001')->assertJsonPath('data.0.id', $studentId);
+        $this->getJson('/students/find?exact=1&q='.urlencode('{"name":"nexora_tutor","qr_code":"ST001"}'))->assertJsonPath('data.0.name', 'S. Perera');
+        $this->getJson('/students/find?exact=1&q=ST00')->assertJsonCount(0, 'data');
+
+        // Paid: to the receipt
+        $response = $this->post('/cards/replace', [
+            'client_uuid' => (string) Str::uuid(), 'old_card' => 'ST001', 'new_card' => 'ST002', 'reason' => 'lost', 'admission_ids' => [$cardFee],
+        ]);
+        $receiptId = DB::table('receipts')->value('id');
+        $response->assertRedirect("/receipts/{$receiptId}")
+            ->assertSessionHas('status', 'S. Perera: new card ST002 (old card ST001 no longer works).');
+        $this->get("/receipts/{$receiptId}")->assertSee('Card replace fee (ST002)');
+
+        // Free: to the student
+        $this->post('/cards/replace', [
+            'client_uuid' => (string) Str::uuid(), 'old_card' => 'ST002', 'new_card' => 'ST003', 'reason' => 'damaged',
+        ])->assertRedirect("/students/{$studentId}");
+
+        // Errors back to the form
+        $this->from('/cards/replace')->post('/cards/replace', [
+            'client_uuid' => (string) Str::uuid(), 'old_card' => 'ST001', 'new_card' => 'ST009', 'reason' => 'lost',
+        ])->assertRedirect('/cards/replace')->assertSessionHasErrors('old_card');
+
+        $this->get('/cards/replace')->assertSee('Recently replaced')->assertSee('ST003');
+    }
+
     private function teacher(): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);

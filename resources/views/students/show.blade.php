@@ -29,6 +29,7 @@
             <p class="mt-1 font-mono text-sm font-semibold text-navy-500">{{ $student->card_number }}</p>
         </div>
         <a href="{{ route('students.edit', $student->id) }}" class="rounded-xl px-4 py-2 font-medium text-navy-700 ring-1 ring-navy-100 hover:bg-white">Edit</a>
+        <a href="{{ route('cards.replace', ['card' => $student->card_number]) }}" class="btn-light">Replace card</a>
         <a href="{{ route('enrollments.create', $student->id) }}" class="btn-primary">Add to class</a>
     </div>
 
