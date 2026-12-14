@@ -24,7 +24,9 @@ class Tenant extends Model
 
     // SMS sender name request
     public const SENDER_NONE = 'none';
-    public const SENDER_REQUESTED = 'requested';
+    public const SENDER_PAYMENT = 'payment';      // accepted the prices, receipt not sent yet
+
+    public const SENDER_REQUESTED = 'requested';  // receipt sent, Nexora is checking
     public const SENDER_APPROVED = 'approved';
     public const SENDER_REJECTED = 'rejected';
 

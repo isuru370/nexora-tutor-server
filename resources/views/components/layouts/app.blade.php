@@ -11,7 +11,8 @@
     ];
     $admin = [
         ['admin.index', ['admin.index', 'admin.tutors.*'], 'Tutors & ID cards', 'M3 7h18v12H3zM7 11h4M7 15h7M16 11h2'],
-        ['admin.settings', 'admin.settings*', 'SMS prices', 'M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+        ['admin.payments.index', 'admin.payments.*', 'SMS receipts', 'M9 14l2 2 4-4M7 3h10l2 3v15l-3-2-2 2-2-2-2 2-2-2-3 2V6z'],
+        ['admin.settings', 'admin.settings*', 'SMS prices & bank', 'M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
     ];
     $photo = \App\Models\Image::for(\App\Models\Image::USER_PHOTO, $user->id);
 @endphp
@@ -92,7 +93,25 @@
                 @endif
             </a>
 
+            {{-- SMS sender ID (approved tutors) --}}
+            @if (! $user->isSuperAdmin() && $user->isOwner() && $tenant?->status === 'approved')
+                @php $active = request()->routeIs('sender.*'); @endphp
+                <a href="{{ route('sender.show') }}"
+                   @class([
+                       'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                       'bg-brand-500 text-white shadow-lg shadow-brand-500/20' => $active,
+                       'text-white/70 hover:bg-white/10 hover:text-white' => ! $active,
+                   ])>
+                    <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>
+                    SMS Sender ID
+                    @if ($tenant->sms_sender_status === 'payment')
+                        <span class="ml-auto h-2 w-2 rounded-full bg-amber-400" title="Send the receipt"></span>
+                    @endif
+                </a>
+            @endif
+
             @if ($user->isSuperAdmin())
+                @php $receiptsToCheck = \App\Models\SmsSenderPayment::query()->where('status', 'pending')->count(); @endphp
                 <p class="px-3 pt-5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">Nexora admin</p>
                 @foreach ($admin as [$route, $pattern, $label, $icon])
                     @php $active = request()->routeIs(...(array) $pattern); @endphp
@@ -104,6 +123,9 @@
                        ])>
                         <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="{{ $icon }}"/></svg>
                         {{ $label }}
+                        @if ($route === 'admin.payments.index' && $receiptsToCheck > 0)
+                            <span class="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-navy-900">{{ $receiptsToCheck }}</span>
+                        @endif
                     </a>
                 @endforeach
             @endif

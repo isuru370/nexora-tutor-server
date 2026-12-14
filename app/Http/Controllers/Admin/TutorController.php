@@ -42,10 +42,13 @@ class TutorController extends Controller
 
     public function sender(Request $request, Tenant $tenant): RedirectResponse
     {
-        $data = $request->validate(['status' => ['required', 'in:approved,rejected']]);
+        $data = $request->validate([
+            'status' => ['required', 'in:approved,rejected'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
 
         abort_unless($tenant->sms_sender_name, 422);
-        $tenant->forceFill(['sms_sender_status' => $data['status']])->save();
+        $tenant->forceFill(['sms_sender_status' => $data['status'], 'sms_sender_note' => $data['note'] ?? null])->save();
 
         return back()->with('status', 'Sender name '.$tenant->sms_sender_name.': '.$data['status'].'.');
     }
@@ -91,12 +94,14 @@ class TutorController extends Controller
     public function saveSettings(Request $request): RedirectResponse
     {
         $rules = [];
-        foreach (array_keys(PlatformSettings::FIELDS) as $key) {
-            $rules[$key] = ['nullable', 'numeric', 'min:0', 'max:1000000'];
+        foreach (PlatformSettings::FIELDS as $key => [, , $type]) {
+            $rules[$key] = $type === 'money'
+                ? ['nullable', 'numeric', 'min:0', 'max:1000000']
+                : ['nullable', 'string', 'max:100'];
         }
 
         PlatformSettings::save($request->validate($rules));
 
-        return back()->with('status', 'Prices saved.');
+        return back()->with('status', 'Saved.');
     }
 }

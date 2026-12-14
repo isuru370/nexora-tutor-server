@@ -57,7 +57,9 @@
                             @endphp
                             <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $class }}">{{ $label }}</span>
                             @if ($t->sms_sender_status === 'requested')
-                                <span class="ml-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700" title="SMS sender name requested">SMS name</span>
+                                <a href="{{ route('admin.payments.index') }}" class="ml-1 whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-xs font-semibold text-navy-900" title="SMS sender ID receipt to check">Receipt to check</a>
+                            @elseif ($t->sms_sender_status === 'approved')
+                                <span class="ml-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 font-mono text-xs font-semibold text-brand-700" title="SMS sender ID">{{ $t->sms_sender_name }}</span>
                             @endif
                         </td>
                         <td class="px-5 py-3 text-right">{{ $row['classes'] }}</td>

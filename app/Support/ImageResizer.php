@@ -21,7 +21,7 @@ class ImageResizer
      *
      * @throws ValidationException (field "photo" / given field)
      */
-    public static function shrink(string $bytes, int $maxSide, bool $keepPng = false, string $field = 'photo'): array
+    public static function shrink(string $bytes, int $maxSide, bool $keepPng = false, string $field = 'photo', int $quality = 75, int $minSide = 0): array
     {
         if ($bytes === '' || strlen($bytes) > self::MAX_INPUT_BYTES) {
             throw ValidationException::withMessages([$field => 'The image must be smaller than 5 MB.']);
@@ -46,6 +46,12 @@ class ImageResizer
         }
 
         [$width, $height] = [imagesx($image), imagesy($image)];
+
+        // Receipts: a tiny picture cannot be read
+        if ($minSide > 0 && min($width, $height) < $minSide) {
+            imagedestroy($image);
+            throw ValidationException::withMessages([$field => "The picture is too small to read. Take a clear photo (at least {$minSide} pixels)."]);
+        }
         $scale = min(1, $maxSide / max($width, $height));
         $newWidth = max(1, (int) round($width * $scale));
         $newHeight = max(1, (int) round($height * $scale));
@@ -63,7 +69,7 @@ class ImageResizer
         imagecopyresampled($small, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
 
         ob_start();
-        $keepPng ? imagepng($small, null, 8) : imagejpeg($small, null, 75);
+        $keepPng ? imagepng($small, null, 8) : imagejpeg($small, null, $quality);
         $out = (string) ob_get_clean();
 
         imagedestroy($image);

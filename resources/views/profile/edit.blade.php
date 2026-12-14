@@ -2,12 +2,6 @@
     $input = 'mt-1.5 w-full rounded-xl px-3.5 py-2.5 ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
     $firstTime = $stage === \App\Support\TutorStage::PROFILE;
     $local = fn ($m) => $m ? '0'.substr($m, 2) : '';
-    $money = fn ($v) => $v === null ? 'ask Nexora' : 'Rs. '.number_format($v, 2);
-    $senderStatus = [
-        'requested' => ['Waiting for Nexora', 'bg-amber-50 text-amber-700 ring-amber-200'],
-        'approved' => ['Active', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
-        'rejected' => ['Not approved', 'bg-red-50 text-red-700 ring-red-200'],
-    ][$tenant->sms_sender_status] ?? null;
 @endphp
 
 <x-layouts.app title="My profile · Nexora Tutor">
@@ -22,7 +16,7 @@
         @endif
     </p>
 
-    @if ($errors->any() && ! $errors->has('email_code') && ! $errors->has('sender_name'))
+    @if ($errors->any() && ! $errors->has('email_code'))
         <div class="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">Please check the fields marked in red.</div>
     @endif
 
@@ -158,39 +152,14 @@
         </section>
     @endif
 
-    {{-- SMS sender name --}}
-    @if ($user->isOwner() && ! $firstTime)
-        <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="font-semibold">SMS sender name</h2>
-                @if ($senderStatus)
-                    <span class="rounded-full px-3 py-1 text-xs font-medium ring-1 {{ $senderStatus[1] }}">
-                        {{ $tenant->sms_sender_name }} · {{ $senderStatus[0] }}
-                    </span>
-                @endif
-            </div>
-            <p class="mt-1 text-sm text-navy-500">
-                Parents see this name instead of a number when your SMS arrive (e.g. <span class="font-mono">SamanMaths</span>).
-                Without it, SMS come from <span class="font-mono">{{ config('services.sms.sender_id') }}</span>.
-            </p>
-
-            <dl class="mt-4 grid gap-3 rounded-xl bg-navy-50 p-4 text-sm sm:grid-cols-3">
-                <div><dt class="text-navy-500">Sender name (one time)</dt><dd class="font-semibold">{{ $money($pricing['sender_id_fee']) }}</dd></div>
-                <div><dt class="text-navy-500">English SMS (160 letters)</dt><dd class="font-semibold">{{ $money($pricing['sms_rate_english']) }}</dd></div>
-                <div><dt class="text-navy-500">Sinhala / Tamil SMS (70 letters)</dt><dd class="font-semibold">{{ $money($pricing['sms_rate_sinhala']) }}</dd></div>
-            </dl>
-            <p class="mt-2 text-xs text-navy-500">A longer message is sent as 2 or more SMS and costs that many times.</p>
-
-            <form method="POST" action="{{ route('profile.sender') }}" class="mt-4 flex flex-wrap gap-2">
-                @csrf
-                <input name="sender_name" maxlength="11" value="{{ old('sender_name', $tenant->sms_sender_status === 'rejected' ? '' : $tenant->sms_sender_name) }}"
-                       placeholder="SamanMaths" class="w-56 rounded-xl px-3.5 py-2.5 font-mono ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <button class="rounded-xl bg-navy-900 px-4 py-2.5 font-semibold text-white hover:bg-navy-700">
-                    {{ $tenant->sms_sender_status === 'none' ? 'Ask for this name' : 'Ask again' }}
-                </button>
-            </form>
-            @error('sender_name') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
-            <p class="mt-2 text-xs text-navy-500">Up to 11 English letters or numbers. Nexora contacts you about the payment.</p>
-        </section>
+    {{-- SMS sender ID: own page --}}
+    @if ($stage === \App\Support\TutorStage::READY && $user->isOwner() && $tenant->sms_sender_status !== 'approved')
+        <a href="{{ route('sender.show') }}" class="mt-6 flex items-center gap-3 rounded-2xl bg-white p-5 ring-1 ring-navy-100 hover:ring-brand-500">
+            <span class="flex-1">
+                <span class="block font-semibold">SMS Sender ID</span>
+                <span class="text-sm text-navy-500">දෙමාපියන්ට ඔබේ පන්තියේ නමින් SMS යවන්න. මිල ගණන් බලන්න.</span>
+            </span>
+            <span class="text-brand-700">&rarr;</span>
+        </a>
     @endif
 </x-layouts.app>

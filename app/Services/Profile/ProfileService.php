@@ -7,6 +7,7 @@ use App\Models\Image;
 use App\Models\Subject;
 use App\Models\Tenant;
 use App\Models\TutorNotice;
+use App\Services\Sms\SmsSenderService;
 use App\Models\User;
 use App\Support\ImageResizer;
 use App\Support\PlatformSettings;
@@ -22,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  *   update()        profile form; the first full save sends it to Nexora for approval
  *   savePhoto()     profile photo   } small images in MySQL (images table)
  *   saveLogo()      class logo      }
- *   requestSender() SMS sender name (Nexora approves after payment)
+ *   (SMS sender ID: App\Services\Sms\SmsSenderService)
  */
 class ProfileService
 {
@@ -118,28 +119,6 @@ class ProfileService
         Image::query()->where('kind', $kind)->where('owner_id', $ownerId)->delete();
     }
 
-    /** SMS sender name, e.g. SamanMaths (Sri Lanka: up to 11 letters / numbers) */
-    public function requestSender(Tenant $tenant, string $name): void
-    {
-        $name = trim($name);
-
-        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9 ]{1,10}$/', $name) || ! preg_match('/[A-Za-z]/', $name)) {
-            throw ValidationException::withMessages([
-                'sender_name' => 'Use 2 to 11 English letters or numbers (e.g. SamanMaths).',
-            ]);
-        }
-
-        if ($tenant->sms_sender_status === Tenant::SENDER_APPROVED && $tenant->sms_sender_name === $name) {
-            throw ValidationException::withMessages(['sender_name' => 'This sender name is already active.']);
-        }
-
-        $tenant->forceFill([
-            'sms_sender_name' => $name,
-            'sms_sender_status' => Tenant::SENDER_REQUESTED,
-            'sms_sender_requested_at' => now(),
-        ])->save();
-    }
-
     /** What the app / web shows for the logged-in tutor */
     public static function payload(User $user, string $photoUrl, string $logoUrl): array
     {
@@ -177,12 +156,9 @@ class ProfileService
                 'trial_ends_at' => $tenant->trial_ends_at?->toDateString(),
                 'sms_balance' => $tenant->sms_balance,
                 'logo_url' => $logo ? $logoUrl.'?v='.$logo->version() : null,
-                'sms_sender' => [
-                    'name' => $tenant->sms_sender_name,
-                    'status' => $tenant->sms_sender_status,
-                ],
+                'sms_sender' => SmsSenderService::info($tenant),
             ],
-            'sms_pricing' => PlatformSettings::smsPricing(),
+            'sms_pricing' => PlatformSettings::smsPricing() + ['bank' => PlatformSettings::bank()],
             // Warnings / messages from Nexora not closed yet
             'notices' => TutorNotice::unreadFor($tenant->id)->map(fn (TutorNotice $n) => [
                 'id' => $n->id,

@@ -11,11 +11,17 @@ use Illuminate\Support\Facades\DB;
  */
 class PlatformSettings
 {
-    /** key => [label, default] */
+    /** key => [label, default, money|text] */
     public const FIELDS = [
-        'sender_id_fee' => ['SMS sender name (one time), Rs.', '5000'],
-        'sms_rate_english' => ['One English SMS, Rs.', '0.70'],
-        'sms_rate_sinhala' => ['One Sinhala / Tamil SMS, Rs.', null],
+        'sender_id_fee' => ['SMS sender ID (one time), Rs.', '4800', 'money'],
+        'sms_rate_english' => ['One English SMS (160 letters), Rs.', '0.70', 'money'],
+        'sms_rate_sinhala' => ['One Sinhala / Tamil SMS (70 letters), Rs.', '0.70', 'money'],
+
+        // Where tutors pay the sender ID fee
+        'bank_name' => ['Bank', null, 'text'],
+        'bank_branch' => ['Branch', null, 'text'],
+        'bank_account_name' => ['Account name', null, 'text'],
+        'bank_account_number' => ['Account number', null, 'text'],
     ];
 
     private const CACHE_KEY = 'platform_settings';
@@ -69,6 +75,19 @@ class PlatformSettings
             'sms_rate_sinhala' => $money($all['sms_rate_sinhala']),
             'english_chars_per_sms' => 160,
             'sinhala_chars_per_sms' => 70,
+        ];
+    }
+
+    /** Bank account the tutor pays into */
+    public static function bank(): array
+    {
+        $all = self::all();
+
+        return [
+            'bank_name' => $all['bank_name'],
+            'branch' => $all['bank_branch'],
+            'account_name' => $all['bank_account_name'],
+            'account_number' => $all['bank_account_number'],
         ];
     }
 }

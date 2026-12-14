@@ -9,6 +9,7 @@ use App\Models\TutorNotice;
 use App\Models\User;
 use App\Services\Auth\EmailVerificationService;
 use App\Services\Profile\ProfileService;
+use App\Services\Sms\SmsSenderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  *   POST   /api/v1/me/logo    {logo}     base64     DELETE removes   GET the image
  *   POST   /api/v1/me/email/send-code
  *   POST   /api/v1/me/email/verify       {code}
- *   POST   /api/v1/me/sms-sender         {sender_name}
+ *   POST   /api/v1/me/sms-sender         {sender_name, accept}       (approved tutors)
+ *   POST   /api/v1/me/sms-sender/receipt {receipt}  photo or PDF, base64
  */
 class ProfileController extends Controller
 {
@@ -119,11 +121,20 @@ class ProfileController extends Controller
         return $this->payload($request->user());
     }
 
-    public function requestSender(Request $request): JsonResponse
+    public function requestSender(Request $request, SmsSenderService $senders): JsonResponse
     {
         abort_unless($request->user()->isOwner(), 403);
-        $request->validate(['sender_name' => ['required', 'string', 'max:11']]);
-        $this->profiles->requestSender($request->user()->tenant, $request->input('sender_name'));
+        $request->validate(['sender_name' => ['required', 'string', 'max:11'], 'accept' => ['nullable', 'boolean']]);
+        $senders->start($request->user()->tenant, $request->input('sender_name'), $request->boolean('accept'));
+
+        return $this->payload($request->user());
+    }
+
+    public function uploadReceipt(Request $request, SmsSenderService $senders): JsonResponse
+    {
+        abort_unless($request->user()->isOwner(), 403);
+        $request->validate(['receipt' => ['required', 'string']], ['receipt.required' => 'Choose the receipt photo.']);
+        $senders->uploadReceipt($request->user()->tenant, $request->user(), $request->input('receipt'));
 
         return $this->payload($request->user());
     }

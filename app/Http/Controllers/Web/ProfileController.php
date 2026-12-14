@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Web sign-up and profile (same ProfileService as the app).
  *
  *   /register   name (first login)
- *   /profile    profile form, photo, logo, email code, SMS sender name
+ *   /profile    profile form, photo, logo, email code (SMS sender ID: SmsSenderController)
  *   /waiting    "Nexora will approve your account"
  */
 class ProfileController extends Controller
@@ -60,7 +60,6 @@ class ProfileController extends Controller
             'stage' => TutorStage::of($user),
             'photo' => Image::for(Image::USER_PHOTO, $user->id),
             'logo' => Image::for(Image::LOGO, $user->tenant_id),
-            'pricing' => PlatformSettings::smsPricing(),
         ]);
     }
 
@@ -116,15 +115,6 @@ class ProfileController extends Controller
         }
 
         return back()->with('status', 'Email verified.');
-    }
-
-    public function requestSender(Request $request): RedirectResponse
-    {
-        abort_unless($request->user()->isOwner(), 403);
-        $request->validate(['sender_name' => ['required', 'string', 'max:11']]);
-        $this->profiles->requestSender($request->user()->tenant, $request->input('sender_name'));
-
-        return back()->with('status', 'Sender name sent to Nexora. We will contact you about the payment.');
     }
 
     public function waiting(Request $request): View|RedirectResponse

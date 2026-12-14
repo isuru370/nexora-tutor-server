@@ -83,12 +83,20 @@
         <section class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white px-5 py-4 ring-1 ring-navy-100">
             <span class="text-sm text-navy-500">SMS sender name:</span>
             <span class="font-mono font-semibold">{{ $tenant->sms_sender_name }}</span>
-            <span class="rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold">{{ ucfirst($tenant->sms_sender_status) }}</span>
+            <span class="rounded-full bg-navy-50 px-2.5 py-1 text-xs font-semibold">{{ [
+                'payment' => 'Accepted, receipt not sent',
+                'requested' => 'Receipt to check',
+                'approved' => 'Approved',
+                'rejected' => 'Name not approved',
+            ][$tenant->sms_sender_status] ?? ucfirst($tenant->sms_sender_status) }}</span>
             @if ($tenant->sms_sender_status === 'requested')
+                <a href="{{ route('admin.payments.index') }}" class="ml-auto rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-navy-900 hover:bg-amber-300">Check the receipt &rarr;</a>
+            @elseif ($tenant->sms_sender_status === 'payment')
+                {{-- The name cannot be used (before paying) --}}
                 <form method="POST" action="{{ route('admin.tutors.sender', $tenant->id) }}" class="ml-auto flex gap-2">
                     @csrf
-                    <button name="status" value="approved" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Paid + approved by provider</button>
-                    <button name="status" value="rejected" class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Reject</button>
+                    <input name="note" placeholder="Why (the tutor sees this)" class="rounded-xl px-3 py-2 text-sm ring-1 ring-navy-100">
+                    <button name="status" value="rejected" class="rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Name not allowed</button>
                 </form>
             @endif
         </section>

@@ -159,28 +159,21 @@ class ProfileTest extends TestCase
         $this->withToken($token)->deleteJson('/api/v1/me/photo')->assertOk()->assertJsonPath('user.photo_url', null);
     }
 
-    public function test_sms_sender_name_request_shows_the_prices(): void
+    public function test_the_sms_prices_are_in_the_profile(): void
     {
-        PlatformSettings::save(['sms_rate_sinhala' => '1.40']);
+        PlatformSettings::save(['sms_rate_sinhala' => '1.40', 'bank_account_number' => '1234567890']);
         $token = $this->newTutor();
 
         $this->withToken($token)->getJson('/api/v1/me')
-            ->assertJsonPath('sms_pricing.sender_id_fee', fn ($v) => (float) $v === 5000.0)
+            ->assertJsonPath('sms_pricing.sender_id_fee', fn ($v) => (float) $v === 4800.0)
             ->assertJsonPath('sms_pricing.sms_rate_english', fn ($v) => (float) $v === 0.70)
-            ->assertJsonPath('sms_pricing.sms_rate_sinhala', fn ($v) => (float) $v === 1.40);
+            ->assertJsonPath('sms_pricing.sms_rate_sinhala', fn ($v) => (float) $v === 1.40)
+            ->assertJsonPath('sms_pricing.bank.account_number', '1234567890')
+            ->assertJsonPath('tenant.sms_sender.status', 'none');
 
-        $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'Saman Maths!'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('sender_name');
-
-        $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'SamanMaths'])
-            ->assertOk()
-            ->assertJsonPath('tenant.sms_sender.name', 'SamanMaths')
-            ->assertJsonPath('tenant.sms_sender.status', 'requested');
-
-        $tenant = Tenant::query()->firstOrFail();
-        $this->actingAs($this->superAdmin())->post("/admin/tutors/{$tenant->id}/sender", ['status' => 'approved']);
-        $this->assertSame('approved', $tenant->fresh()->sms_sender_status);
+        // Before Nexora approves the tutor there is no sender ID
+        $this->withToken($token)->postJson('/api/v1/me/sms-sender', ['sender_name' => 'SamanMaths', 'accept' => true])
+            ->assertForbidden();
     }
 
     public function test_admin_sets_the_prices_on_the_web(): void
@@ -189,10 +182,13 @@ class ProfileTest extends TestCase
         $admin = $this->superAdmin();
 
         $this->actingAs($admin)->get('/admin/settings')->assertOk()->assertSee('SMS prices');
-        $this->actingAs($admin)->put('/admin/settings', ['sender_id_fee' => '4500', 'sms_rate_english' => '0.75', 'sms_rate_sinhala' => '1.5'])
-            ->assertSessionHasNoErrors();
+        $this->actingAs($admin)->put('/admin/settings', [
+            'sender_id_fee' => '4500', 'sms_rate_english' => '0.75', 'sms_rate_sinhala' => '1.5',
+            'bank_name' => 'Commercial Bank', 'bank_account_number' => '8001234567',
+        ])->assertSessionHasNoErrors();
 
         $this->assertSame(4500.0, PlatformSettings::smsPricing()['sender_id_fee']);
+        $this->assertSame('8001234567', PlatformSettings::bank()['account_number']);
     }
 
     private function superAdmin(): User

@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminLoginController;
+use App\Http\Controllers\Admin\SmsPaymentController;
 use App\Http\Controllers\Admin\TutorCardController;
 use App\Http\Controllers\Admin\TutorController;
 use App\Http\Controllers\Web\ClassController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\ProfileController;
+use App\Http\Controllers\Web\SmsSenderController;
 use App\Http\Controllers\Web\StudentController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,11 +42,16 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('profile/logo', [ProfileController::class, 'logo'])->name('profile.logo');
     Route::post('profile/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:6,1')->name('profile.email.send');
     Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:10,1')->name('profile.email.verify');
-    Route::post('profile/sms-sender', [ProfileController::class, 'requestSender'])->name('profile.sender');
     Route::get('waiting', [ProfileController::class, 'waiting'])->name('waiting');
     Route::post('notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice')->name('notices.read');
 
     Route::middleware('approved')->group(function () {
+        // SMS sender ID: prices -> accept -> bank details + receipt
+        Route::get('sms-sender', [SmsSenderController::class, 'show'])->name('sender.show');
+        Route::post('sms-sender', [SmsSenderController::class, 'start'])->name('sender.start');
+        Route::get('sms-sender/pay', [SmsSenderController::class, 'pay'])->name('sender.pay');
+        Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:10,1')->name('sender.receipt');
+
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
         Route::post('classes', [ClassController::class, 'store'])->name('classes.store');
@@ -87,6 +94,9 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
     Route::post('tutors/{tenant}/sender', [TutorController::class, 'sender'])->name('tutors.sender');
     Route::post('tutors/{tenant}/notices', [TutorController::class, 'notice'])->name('tutors.notices');
     Route::get('tutors/{tenant}/logo', [TutorController::class, 'logo'])->name('tutors.logo');
+    Route::get('sms-payments', [SmsPaymentController::class, 'index'])->name('payments.index');
+    Route::get('sms-payments/{payment}/receipt', [SmsPaymentController::class, 'receipt'])->name('payments.receipt');
+    Route::post('sms-payments/{payment}', [SmsPaymentController::class, 'review'])->name('payments.review');
     Route::get('settings', [TutorController::class, 'settings'])->name('settings');
     Route::put('settings', [TutorController::class, 'saveSettings'])->name('settings.save');
 });
