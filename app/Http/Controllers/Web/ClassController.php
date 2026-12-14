@@ -24,6 +24,49 @@ class ClassController extends Controller
         return view('classes.index', ['classes' => ClassQuery::list()->get()]);
     }
 
+    /** GET /classes/export?format=xlsx|pdf  one row per category */
+    public function export(Request $request)
+    {
+        $days = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+        $time = fn ($t) => \Carbon\Carbon::createFromFormat('H:i', substr((string) $t, 0, 5))->format('g:i A');
+        $classes = ClassQuery::list()->orderBy('name')->get();
+
+        $students = \App\Models\Enrollment::query()
+            ->where('enrollments.is_active', true)
+            ->selectRaw('class_category_id, count(*) as total, sum(case when free_card then 1 else 0 end) as free')
+            ->groupBy('class_category_id')
+            ->get()
+            ->keyBy('class_category_id');
+
+        $rows = [];
+        foreach ($classes as $class) {
+            foreach ($class->categories as $cat) {
+                $first = $cat->schedules->sortBy('id')->first();
+                $rows[] = [
+                    $class->name,
+                    $class->grade?->name,
+                    $class->subject?->name,
+                    $cat->name,
+                    $cat->fee_type === 'monthly' ? 'Monthly' : 'Per class',
+                    $first ? $first->start_month->format('M Y').' - '.$first->end_month->format('M Y') : null,
+                    $cat->schedules->sortBy('id')->map(fn ($s) => $days[$s->day_of_week].' '.$time($s->start_time).'-'.$time($s->end_time).($s->hall ? ' ('.$s->hall.')' : ''))->join('; '),
+                    $cat->feeOptions->map(fn ($f) => $f->name.' Rs. '.number_format((float) $f->amount, 2))->join('; '),
+                    (int) ($students[$cat->id]->total ?? 0),
+                    (int) ($students[$cat->id]->free ?? 0),
+                ];
+            }
+        }
+
+        return \App\Support\Export::respond(
+            $request,
+            'Classes',
+            ['Class', 'Grade', 'Subject', 'Category', 'Fee type', 'Months', 'Days & times', 'Fees', 'Students', 'Free cards'],
+            $rows,
+            [24, 7, 14, 14, 10, 20, 40, 36, 9, 9],
+            wide: true,
+        );
+    }
+
     public function create(Request $request): View
     {
         return view('classes.create', [

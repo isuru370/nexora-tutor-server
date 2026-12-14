@@ -30,6 +30,65 @@ class StudentController extends Controller
         ]);
     }
 
+    /** GET /students/export?format=xlsx|pdf (same search / grade as the list) */
+    public function export(Request $request)
+    {
+        $students = StudentQuery::search($request->input('search'), $request->input('grade'))->get();
+        $ids = $students->pluck('id');
+        $tz = config('services.nexora.timezone', 'Asia/Colombo');
+
+        $classes = \App\Models\Enrollment::query()
+            ->whereIn('student_id', $ids)->where('enrollments.is_active', true)
+            ->with('tutorClass:id,name', 'category:id,name')
+            ->get()
+            ->groupBy('student_id')
+            ->map(fn ($rows) => $rows->map(fn ($e) => $e->tutorClass?->name.' ('.$e->category?->name.($e->free_card ? ', free' : '').')')->join('; '));
+
+        // First valid admission receipt of each student
+        $admission = \App\Models\ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->join('admissions', 'admissions.id', '=', 'receipt_items.admission_id')
+            ->whereNull('receipts.cancelled_at')
+            ->whereIn('receipt_items.student_id', $ids)
+            ->where('receipt_items.kind', \App\Models\ReceiptItem::ADMISSION)
+            ->where('admissions.type', \App\Models\Admission::NEW_STUDENT)
+            ->orderBy('receipts.id')
+            ->get(['receipt_items.student_id', 'receipts.receipt_no'])
+            ->unique('student_id')
+            ->pluck('receipt_no', 'student_id');
+
+        $phone = fn ($m) => $m ? \App\Support\Phone::display($m) : null;
+        $rows = $students->map(fn (Student $s) => [
+            $s->card_number,
+            $s->initial_name,
+            $s->full_name,
+            $s->gender === 'female' ? 'Female' : 'Male',
+            $s->grade?->name,
+            $s->school,
+            $s->birthday?->format('Y-m-d'),
+            $phone($s->guardian_mobile),
+            $phone($s->whatsapp_mobile),
+            $s->address,
+            $classes->get($s->id),
+            $admission->has($s->id) ? 'Paid · '.$admission[$s->id] : 'Not paid',
+            $s->created_at?->setTimezone($tz)->format('Y-m-d'),
+        ])->all();
+
+        $filters = collect([
+            $request->input('grade') ? 'Grade '.$request->input('grade') : null,
+            $request->input('search') ? '"'.$request->input('search').'"' : null,
+        ])->filter()->join(', ');
+
+        return \App\Support\Export::respond(
+            $request,
+            'Students'.($filters ? ' - '.$filters : ''),
+            ['Card', 'Name', 'Full name', 'Gender', 'Grade', 'School', 'Birthday', 'Parent mobile', 'WhatsApp', 'Address', 'Classes', 'Admission', 'Joined'],
+            $rows,
+            [10, 22, 30, 8, 7, 24, 12, 15, 15, 30, 40, 18, 12],
+            wide: true,
+        );
+    }
+
     public function create(): View
     {
         // Just saved: the popup (admissions -> receipt -> Print / Add to class / Cancel)

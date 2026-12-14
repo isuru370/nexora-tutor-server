@@ -6,10 +6,12 @@
             <h1 class="text-2xl font-semibold">Students</h1>
             <p class="mt-1 text-navy-500">{{ $students->total() }} {{ Str::plural('student', $students->total()) }}</p>
         </div>
-        <a href="{{ route('students.create') }}"
-           class="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 font-semibold text-white hover:bg-navy-700">
-            <span class="text-xl leading-none">+</span> New student
-        </a>
+        <div class="flex flex-wrap gap-2">
+            @include('exports._buttons', ['route' => 'students.export', 'query' => array_filter(['search' => $search, 'grade' => $grade])])
+            <a href="{{ route('students.create') }}" class="btn-dark">
+                <span class="text-xl leading-none">+</span> New student
+            </a>
+        </div>
     </div>
 
     <form method="GET" class="mt-6 flex flex-wrap gap-2">

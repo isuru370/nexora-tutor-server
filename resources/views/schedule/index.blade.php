@@ -59,10 +59,13 @@
                     {{ $week->format('j M') }} – {{ $week->copy()->addDays(6)->format('j M Y') }}
                 </p>
             </div>
+            <div class="flex flex-wrap items-center gap-2">
+            @include('schedule._tabs', ['view' => 'week'])
             <button type="button" @click="extra = true" class="btn-primary">
                 <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
                 Extra class day
             </button>
+            </div>
         </div>
 
         @if ($form === 'restore' && $errors->any())

@@ -61,6 +61,111 @@ class ReceiptController extends Controller
         return redirect()->route('receipts.show', array_filter([$receipt->id, 'next' => $request->input('back') === 'unpaid' ? 'unpaid' : null]));
     }
 
+    public const TYPES = [
+        'admission' => 'Admission',
+        'card_replace' => 'Card replace',
+        'class_fee' => 'Class fee',
+    ];
+
+    /** All receipts: month, type, cancelled or not, search */
+    public function index(Request $request): View
+    {
+        $filters = $this->receiptFilters($request);
+        $receipts = $this->receiptQuery($filters)->paginate(30)->withQueryString();
+
+        // Totals of the whole filter (valid receipts only), by type
+        $valid = $this->receiptQuery(['status' => 'valid'] + $filters)->get();
+        $byType = collect(self::TYPES)->map(fn ($label, $kind) => (float) $valid->flatMap->items->where('kind', $kind)->sum('amount'));
+
+        return view('receipts.index', [
+            'receipts' => $receipts,
+            'filters' => $filters,
+            'months' => AdmissionReport::months(),
+            'total' => (float) $valid->sum('total'),
+            'count' => $valid->count(),
+            'byType' => $byType,
+            'cancelledCount' => $this->receiptQuery(['status' => 'cancelled'] + $filters)->count(),
+        ]);
+    }
+
+    /** GET /receipts/export?format=xlsx|pdf */
+    public function exportReceipts(Request $request)
+    {
+        $filters = $this->receiptFilters($request);
+        $receipts = $this->receiptQuery($filters)->get();
+        $tz = AdmissionReport::tz();
+
+        $rows = $receipts->map(fn (Receipt $r) => [
+            $r->paid_at?->setTimezone($tz)->format('Y-m-d h:i A'),
+            $r->receipt_no,
+            $r->offline_receipt_no,
+            $r->student?->initial_name,
+            $r->student?->card_number,
+            $r->items->pluck('description')->join('; '),
+            self::typeText($r),
+            $r->cancelled_at ? 'Cancelled: '.$r->cancel_reason : 'Valid',
+            (float) $r->total,
+        ])->all();
+
+        $period = $filters['month'] ? \Carbon\Carbon::createFromFormat('Y-m', $filters['month'])->format('F Y') : 'All months';
+        $type = self::TYPES[$filters['type']] ?? null;
+
+        return \App\Support\Export::respond(
+            $request,
+            'Receipts - '.$period.($type ? ' - '.$type : ''),
+            ['Date', 'Receipt', 'Offline no', 'Student', 'Card', 'Items', 'Type', 'Status', 'Amount (Rs.)'],
+            $rows,
+            [20, 12, 16, 24, 10, 36, 14, 24, 14],
+            (float) $receipts->whereNull('cancelled_at')->sum('total'),
+            wide: true,
+        );
+    }
+
+    /** POST /receipts/{id}/cancel {reason}: kept, but not counted as income */
+    public function cancel(Request $request, int $receipt): RedirectResponse
+    {
+        $model = Receipt::query()->findOrFail($receipt);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], ['reason.required' => 'Write why it is cancelled.']);
+        $this->receipts->cancel($model, $request->user(), $data['reason']);
+
+        return back()->with('status', $model->receipt_no.' cancelled. It is not counted as income.');
+    }
+
+    public static function typeText(Receipt $r): string
+    {
+        return $r->items->pluck('kind')->unique()->map(fn ($k) => self::TYPES[$k] ?? $k)->join(', ');
+    }
+
+    private function receiptFilters(Request $request): array
+    {
+        $month = (string) $request->input('month', now(AdmissionReport::tz())->format('Y-m'));
+
+        return [
+            'month' => AdmissionReport::range($month) ? $month : null,
+            'type' => array_key_exists((string) $request->input('type'), self::TYPES) ? (string) $request->input('type') : '',
+            'status' => in_array($request->input('status'), ['valid', 'cancelled'], true) ? $request->input('status') : '',
+            'search' => trim((string) $request->input('search')),
+        ];
+    }
+
+    private function receiptQuery(array $f)
+    {
+        $range = AdmissionReport::range($f['month']);
+        $search = $f['search'];
+
+        return Receipt::query()
+            ->with('items', 'student:id,initial_name,card_number')
+            ->when($range, fn ($q) => $q->where('paid_at', '>=', $range[0])->where('paid_at', '<', $range[1]))
+            ->when($f['type'], fn ($q) => $q->whereHas('items', fn ($i) => $i->where('kind', $f['type'])))
+            ->when($f['status'] === 'valid', fn ($q) => $q->whereNull('cancelled_at'))
+            ->when($f['status'] === 'cancelled', fn ($q) => $q->whereNotNull('cancelled_at'))
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('receipt_no', 'like', '%'.strtoupper($search).'%')
+                ->orWhere('offline_receipt_no', 'like', '%'.strtoupper($search).'%')
+                ->orWhereHas('student', fn ($s) => $s->where('initial_name', 'like', '%'.$search.'%')->orWhere('card_number', 'like', '%'.strtoupper($search).'%'))))
+            ->latest('paid_at')->latest('id');
+    }
+
     /** Admissions by month: paid (with the total) and not paid */
     public function unpaid(Request $request, AdmissionReport $report): View
     {

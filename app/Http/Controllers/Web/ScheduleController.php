@@ -20,6 +20,10 @@ class ScheduleController extends Controller
 
     public function index(Request $request): View
     {
+        if ($request->input('view') === 'list') {
+            return $this->list($request);
+        }
+
         $today = Carbon::parse(ClassSession::today());
         try {
             $week = Carbon::parse($request->string('week')->toString() ?: $today)->startOfWeek(Carbon::MONDAY);
@@ -40,6 +44,108 @@ class ScheduleController extends Controller
             'classes' => TutorClass::query()->with('categories.schedules')->orderBy('name')->get(),
             'classId' => $classId,
         ]);
+    }
+
+    /** List view: one month, 20 days a page, with how many came */
+    private function list(Request $request): View
+    {
+        [$month, $classId] = $this->listFilters($request);
+        $days = $this->listQuery($month, $classId)->paginate(20)->withQueryString();
+
+        return view('schedule.list', [
+            'days' => $days,
+            'present' => $this->present($days->getCollection()),
+            'month' => $month,
+            'months' => $this->monthOptions(),
+            'classes' => TutorClass::query()->orderBy('name')->get(['id', 'name']),
+            'classId' => $classId,
+            'today' => ClassSession::today(),
+        ]);
+    }
+
+    /** GET /schedule/export?month=&class=&format=xlsx|pdf */
+    public function export(Request $request)
+    {
+        [$month, $classId] = $this->listFilters($request);
+        $days = $this->listQuery($month, $classId)->get();
+        $present = $this->present($days);
+        $time = fn ($t) => Carbon::createFromFormat('H:i', substr((string) $t, 0, 5))->format('g:i A');
+
+        $rows = $days->map(fn (ClassSession $s) => [
+            $s->date->format('Y-m-d'),
+            $s->date->format('l'),
+            $s->tutorClass?->name,
+            $s->category?->name,
+            $time($s->start_time).' - '.$time($s->end_time),
+            $s->hall,
+            self::statusText($s),
+            $s->is_extra ? 'Extra' : null,
+            $s->note,
+            (int) ($present[$s->id] ?? 0),
+        ])->all();
+
+        $class = $classId ? TutorClass::query()->find($classId)?->name : null;
+
+        return \App\Support\Export::respond(
+            $request,
+            'Schedule - '.Carbon::createFromFormat('Y-m', $month)->format('F Y').($class ? ' - '.$class : ''),
+            ['Date', 'Day', 'Class', 'Category', 'Time', 'Hall', 'Status', 'Extra', 'Note', 'Present'],
+            $rows,
+            [12, 11, 24, 14, 20, 12, 14, 7, 28, 9],
+            wide: true,
+        );
+    }
+
+    public static function statusText(ClassSession $s): string
+    {
+        return match (true) {
+            $s->status === ClassSession::COMPLETED => 'Completed',
+            $s->status === ClassSession::CANCELLED && $s->auto_cancelled => 'No attendance',
+            $s->status === ClassSession::CANCELLED => 'Cancelled',
+            default => 'Scheduled',
+        };
+    }
+
+    private function listFilters(Request $request): array
+    {
+        $month = (string) $request->input('month');
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            $month = substr(ClassSession::today(), 0, 7);
+        }
+
+        return [$month, $request->integer('class') ?: null];
+    }
+
+    private function listQuery(string $month, ?int $classId)
+    {
+        $from = Carbon::createFromFormat('Y-m-d', $month.'-01');
+
+        return ClassSession::query()
+            ->with('tutorClass:id,name', 'category:id,name')
+            ->whereBetween('date', [$from->toDateString(), $from->copy()->endOfMonth()->toDateString()])
+            ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
+            ->orderBy('date')->orderBy('start_time');
+    }
+
+    private function present($sessions)
+    {
+        return \App\Models\Attendance::query()
+            ->whereIn('class_session_id', $sessions->pluck('id'))
+            ->selectRaw('class_session_id, count(*) as total')
+            ->groupBy('class_session_id')
+            ->pluck('total', 'class_session_id');
+    }
+
+    private function monthOptions(): array
+    {
+        $now = Carbon::parse(ClassSession::today())->startOfMonth();
+        $out = [];
+        for ($i = -12; $i <= 12; $i++) {
+            $m = $now->copy()->addMonths($i);
+            $out[$m->format('Y-m')] = $m->format('F Y');
+        }
+
+        return $out;
     }
 
     public function store(Request $request): RedirectResponse

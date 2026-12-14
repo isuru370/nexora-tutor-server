@@ -71,6 +71,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
         // Schedule (class days): today and later can change
         Route::get('schedule', [ScheduleController::class, 'index'])->name('schedule.index');
+        Route::get('schedule/export', [ScheduleController::class, 'export'])->name('schedule.export');
         Route::post('schedule', [ScheduleController::class, 'store'])->name('schedule.store');
         Route::put('schedule/{session}', [ScheduleController::class, 'update'])->whereNumber('session')->name('schedule.update');
         Route::post('schedule/{session}/cancel', [ScheduleController::class, 'cancel'])->whereNumber('session')->name('schedule.cancel');
@@ -79,6 +80,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
 
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
+        Route::get('classes/export', [ClassController::class, 'export'])->name('classes.export');
         Route::post('classes', [ClassController::class, 'store'])->name('classes.store');
         Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class')->name('classes.show');
         Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class')->name('classes.destroy');
@@ -86,6 +88,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students', [StudentController::class, 'index'])->name('students.index');
         Route::get('students/create', [StudentController::class, 'create'])->name('students.create');
         Route::get('students/find', [StudentController::class, 'find'])->name('students.find');
+        Route::get('students/export', [StudentController::class, 'export'])->name('students.export');
         Route::post('students', [StudentController::class, 'store'])->name('students.store');
         Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student')->name('students.show');
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
@@ -106,7 +109,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::post('admissions', [AdmissionController::class, 'store'])->name('admissions.store');
         Route::put('admissions/{admission}', [AdmissionController::class, 'update'])->whereNumber('admission')->name('admissions.update');
         Route::post('students/{student}/admissions', [ReceiptController::class, 'payAdmissions'])->whereNumber('student')->name('students.admissions.pay');
+        Route::get('receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+        Route::get('receipts/export', [ReceiptController::class, 'exportReceipts'])->name('receipts.export');
         Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt')->name('receipts.show');
+        Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->whereNumber('receipt')->name('receipts.cancel');
         Route::get('unpaid-admissions', [ReceiptController::class, 'unpaid'])->name('unpaid.index');
         Route::get('unpaid-admissions/export', [ReceiptController::class, 'export'])->name('unpaid.export');
     });
