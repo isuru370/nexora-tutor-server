@@ -50,41 +50,44 @@ class ClassFeeTest extends TestCase
         [$this->theory, $this->revision] = $class['categories'];
     }
 
-    public function test_monthly_fees_advance_tute_and_paid_once(): void
+    public function test_monthly_fees_no_advance_tute_and_paid_once(): void
     {
         $id = $this->student('ST001', 'K. Perera');
         $theory = $this->enroll($id, $this->theory);
 
-        // From the month he joined (January) to March; Feb and Mar can be paid early
+        // From the month he joined (January); February and March are not shown yet (no advance)
         $this->getJson("/api/v1/students/{$id}/fees")->assertOk()
             ->assertJsonPath('data.0.fee_type', 'monthly')
             ->assertJsonPath('data.0.amount', fn ($v) => (float) $v === 2000.0)
             ->assertJsonPath('data.0.months.0.month', '2027-01')
             ->assertJsonPath('data.0.months.0.status', 'due')
-            ->assertJsonPath('data.0.months.1.status', 'advance')
+            ->assertJsonCount(1, 'data.0.months')
             ->assertJsonPath('data.0.due', 1);
+
+        // February cannot be paid in advance
+        $this->postJson('/api/v1/receipts/class-fees', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-02']],
+        ])->assertStatus(422);
 
         $this->postJson('/api/v1/receipts/class-fees', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id,
             'payment_method' => 'bank_transfer', 'reference_no' => 'TX-991',
             'items' => [
-                ['enrollment_id' => $theory, 'month' => '2027-01', 'tute' => true],
-                ['enrollment_id' => $theory, 'month' => '2027-02'],
+                ['enrollment_id' => $theory, 'month' => '2027-01'],
             ],
         ])->assertCreated()
             ->assertJsonPath('data.receipt_no', 'RCE-00001')
-            ->assertJsonPath('data.total', fn ($v) => (float) $v === 4000.0)
+            ->assertJsonPath('data.total', fn ($v) => (float) $v === 2000.0)
             ->assertJsonPath('data.payment_method', 'bank_transfer')
             ->assertJsonPath('data.reference_no', 'TX-991')
             ->assertJsonPath('data.items.0.description', 'Grade 11 Maths · Theory · January 2027')
-            ->assertJsonPath('data.items.1.fee_month', '2027-02');
+            ->assertJsonPath('data.items.0.fee_month', '2027-01');
 
         $this->getJson("/api/v1/students/{$id}/fees")
             ->assertJsonPath('data.0.months.0.status', 'paid')
             ->assertJsonPath('data.0.months.0.receipt_no', 'RCE-00001')
-            ->assertJsonPath('data.0.months.0.tute', true)
-            ->assertJsonPath('data.0.months.1.tute', false)
-            ->assertJsonPath('data.0.last_paid', 'February 2027');
+            ->assertJsonPath('data.0.months.0.tute', false)
+            ->assertJsonPath('data.0.last_paid', 'January 2027');
 
         // Paid once
         $this->postJson('/api/v1/receipts/class-fees', [
@@ -108,9 +111,9 @@ class ClassFeeTest extends TestCase
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-06']],
         ])->assertStatus(422);
 
-        // Tute for February later
-        $this->postJson("/api/v1/students/{$id}/tutes", ['category_id' => $this->theory['id'], 'month' => '2027-02'])
-            ->assertOk()->assertJsonPath('data.0.months.1.tute', true);
+        // Tute for January later
+        $this->postJson("/api/v1/students/{$id}/tutes", ['category_id' => $this->theory['id'], 'month' => '2027-01'])
+            ->assertOk()->assertJsonPath('data.0.months.0.tute', true);
 
         // Attendance shows the fee
         $this->at('2027-01-09 08:30');

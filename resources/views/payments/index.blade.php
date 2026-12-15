@@ -45,7 +45,7 @@
             key(c, x) { return 'e' + c.enrollment_id + ':' + x },
             isPicked(c, x) { return !!this.picked[this.key(c, x)] },
             toggleMonth(c, m) {
-                if (!['due', 'advance'].includes(m.status)) return;
+                if (!['due', 'no_attendance'].includes(m.status)) return;
                 const k = this.key(c, m.month);
                 if (this.picked[k]) { delete this.picked[k]; this.picked = { ...this.picked }; return; }
                 this.picked = { ...this.picked, [k]: { enrollment_id: c.enrollment_id, month: m.month, amount: c.amount, tute: false } };
@@ -78,12 +78,11 @@
                 return {
                     paid: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
                     due: 'bg-amber-50 text-amber-900 ring-amber-300 hover:ring-brand-500 cursor-pointer',
-                    advance: 'bg-white text-navy-700 ring-navy-100 hover:ring-brand-500 cursor-pointer',
-                    no_attendance: 'bg-navy-50 text-navy-500 ring-navy-100',
+                    no_attendance: 'bg-amber-50 text-amber-700 ring-amber-200 hover:ring-brand-500 cursor-pointer',
                     free: 'bg-navy-50 text-navy-500 ring-navy-100',
                 }[m.status];
             },
-            statusText(m) { return { paid: 'Paid', due: 'Not paid', advance: 'Advance', no_attendance: 'No attendance', free: 'Free' }[m.status] },
+            statusText(m) { return { paid: 'Paid', due: 'Not paid', no_attendance: 'No attendance', free: 'Free' }[m.status] },
             init() { if (!this.data) this.$nextTick(() => this.$refs.search?.focus()) },
         }">
 
