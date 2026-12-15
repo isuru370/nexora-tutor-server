@@ -23,7 +23,13 @@ curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/l
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
 # HTTPS
 sudo apt install -y certbot python3-certbot-nginx
+# Google Chrome: makes the report PDFs for the phone app (runs without a window)
+wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt install -y ./google-chrome-stable_current_amd64.deb && rm google-chrome-stable_current_amd64.deb
 ```
+
+(Use the Chrome .deb, not the Ubuntu `chromium` snap: the snap cannot read
+the server's files.)
 
 Firewall:
 
@@ -152,6 +158,7 @@ and turns the site back on.
 - [ ] `https://` works and `http://` goes to `https://`
 - [ ] the cron line is added (`sudo crontab -u www-data -l`)
 - [ ] the backup runs (`sudo /var/www/nexora-tutor-server/deploy/backup.sh` then `ls /var/backups/nexora-tutor`)
+- [ ] Report PDFs work in the app (Reports → a report → Share PDF). If not, set `CHROME_PATH=/usr/bin/google-chrome` in `.env`
 - [ ] `nexora:demo` is never run here (it is blocked when `APP_ENV=production`)
 
 ## If something breaks

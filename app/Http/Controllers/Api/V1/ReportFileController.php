@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\CardReplaceController;
 use App\Http\Controllers\Web\ReceiptController;
 use App\Http\Controllers\Web\ReportController;
 use App\Services\Reports\AdmissionReport;
+use App\Support\HtmlPdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * The web report the app has open, as a file to share or save:
  *   xlsx -> the Excel file
- *   pdf  -> the print page as one HTML file (styles inside); the phone turns it into a PDF
+ *   pdf  -> a real PDF of the print page (made on the server with Chrome)
  */
 class ReportFileController extends Controller
 {
@@ -56,9 +57,19 @@ class ReportFileController extends Controller
         app()->instance('request', $request);
         $title = preg_match('~<title>(.*?)</title>~s', $html, $m) ? trim(html_entity_decode($m[1])) : 'report';
 
-        return response($this->inlineStyles($html), 200, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'X-File-Name' => Str::slug($title) ?: 'report',
+        // A real PDF, made on the server
+        $name = (Str::slug($title) ?: 'report').'.pdf';
+        try {
+            $pdf = HtmlPdf::make($this->inlineStyles($html));
+        } catch (\RuntimeException $e) {
+            report($e);
+            abort(503, $e->getMessage());
+        }
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+            'X-File-Name' => $name,
         ]);
     }
 

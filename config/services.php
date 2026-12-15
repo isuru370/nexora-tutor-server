@@ -38,6 +38,8 @@ return [
         'admin_email' => env('NEXORA_ADMIN_EMAIL'),
         // Behind Cloudflare / a load balancer: TRUSTED_PROXIES=* (or the proxy IPs)
         'trusted_proxies' => env('TRUSTED_PROXIES'),
+        // Chrome / Edge for real PDF files (empty: found by itself)
+        'chrome_path' => env('CHROME_PATH'),
         // Shown to tutors: "call Nexora" (e.g. when ID cards run low)
         'contact_phone' => env('NEXORA_CONTACT_PHONE', '0768971213'),
         // "Today" for class days (past days cannot be changed)

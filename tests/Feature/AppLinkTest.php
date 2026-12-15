@@ -54,16 +54,20 @@ class AppLinkTest extends TestCase
         $this->get('/api/v1/reports/file?format=xlsx&to='.urlencode('/reports/income?month=2026-12'))->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-        // PDF: the print page with its styles inside, no print bar
-        $pdf = $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/reports/summary?month=2026-12'))->assertOk()
-            ->assertHeader('X-File-Name', 'success-academy-class-summary-december-2026')
-            ->assertSee('Success Academy')
-            ->assertDontSee('window.print()', false)
-            ->assertDontSee('Save as PDF');
-        $this->assertStringNotContainsString('/build/assets/', $pdf->getContent());
+        // PDF: a real PDF made on the server (when Chrome is on this computer)
+        if (\App\Support\HtmlPdf::chrome()) {
+            $pdf = $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/reports/summary?month=2026-12'))->assertOk()
+                ->assertHeader('content-type', 'application/pdf')
+                ->assertHeader('X-File-Name', 'success-academy-class-summary-december-2026.pdf');
+            $this->assertStringStartsWith('%PDF-', $pdf->getContent());
 
-        // Admissions and card replace have their own export
-        $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/unpaid-admissions?month=2026-12'))->assertOk()->assertSee('Success Academy');
+            // Admissions have their own export
+            $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/unpaid-admissions?month=2026-12'))->assertOk()
+                ->assertHeader('content-type', 'application/pdf');
+        } else {
+            config(['services.nexora.chrome_path' => '/nope/chrome']);
+            $this->getJson('/api/v1/reports/file?format=pdf&to='.urlencode('/reports/summary'))->assertStatus(503);
+        }
         $this->get('/api/v1/reports/file?format=xlsx&to='.urlencode('/cards/report?month=2026-12'))->assertOk();
 
         // Only report pages
