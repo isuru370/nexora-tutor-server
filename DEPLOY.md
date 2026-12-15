@@ -139,6 +139,18 @@ flutter build apk --release --dart-define=API_BASE_URL=https://tutor.nexorait.lk
 
 ---
 
+## Check that everything is ready
+
+```bash
+php artisan nexora_tutor:deploy --check
+```
+
+It checks `.env` (debug off, HTTPS, key), the database and migrations,
+folders, the CSS build, Chrome (report PDFs), SMS, email and the cron, then
+opens the public pages over the internet and every tutor page as a real
+tutor. ✘ lines must be fixed; ⚠ lines are worth a look. Without `--check`
+it also runs `migrate` and `optimize`.
+
 ## Updating later
 
 ```bash
@@ -151,6 +163,7 @@ and turns the site back on.
 
 ## Check before going live
 
+- [ ] `php artisan nexora_tutor:deploy --check` shows no ✘
 - [ ] `.env` has `APP_ENV=production` and `APP_DEBUG=false`
 - [ ] `SMS_DRIVER` is `chatbiz` or `sendlk` (not `log`)
 - [ ] `OTP_TEST_NUMBERS` and `OTP_TEST_CODE` are empty

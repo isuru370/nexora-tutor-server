@@ -5,6 +5,10 @@ use App\Support\Phone;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
+// Heartbeat: php artisan nexora_tutor:deploy checks that cron runs the schedule
+Schedule::call(fn () => Illuminate\Support\Facades\Cache::put('nexora:scheduler', now()->timestamp, 3600))
+    ->everyMinute()->name('nexora-heartbeat');
+
 // Clean up old login codes every day
 Schedule::command('model:prune', ['--model' => [App\Models\OtpCode::class]])->daily();
 
