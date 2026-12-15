@@ -61,6 +61,23 @@ class DashboardTest extends TestCase
             ->assertSee('Income today')->assertSee('Profit')->assertSee('Came, but not paid')
             ->assertSee('Last 6 months')->assertSee('Latest receipts');
 
+        // The same for the app (JSON)
+        Sanctum::actingAs($teacher);
+        $this->getJson('/api/v1/dashboard')->assertOk()
+            ->assertJsonPath('data.stats.classes', 1)
+            ->assertJsonPath('data.stats.students', 1)
+            ->assertJsonPath('data.today.0.class_name', 'Grade 11 Maths')
+            ->assertJsonPath('data.today.0.present', 1)
+            ->assertJsonPath('data.today.0.enrolled', 1)
+            ->assertJsonPath('data.today.0.state', 'live')
+            ->assertJsonPath('data.fee_due.people', 1)              // came, January not paid
+            ->assertJsonPath('data.fee_due.students.0.name', 'K. Perera')
+            ->assertJsonPath('data.money.month_label', 'January')
+            ->assertJsonCount(6, 'data.months')
+            ->assertJsonPath('data.unpaid_admissions', 0);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher);
+
         // Home goes to the dashboard
         $this->get('/')->assertRedirect('/dashboard');
 
