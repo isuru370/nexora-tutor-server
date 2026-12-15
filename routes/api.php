@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function () {
             Route::get('fees', [ClassFeeController::class, 'all']);
             Route::get('dashboard', \App\Http\Controllers\Api\V1\DashboardController::class);
             Route::get('reports/class', [\App\Http\Controllers\Api\V1\ReportController::class, 'classMonth']);
+            Route::post('web-link', [\App\Http\Controllers\AppLinkController::class, 'create'])->middleware('throttle:30,1');
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense');

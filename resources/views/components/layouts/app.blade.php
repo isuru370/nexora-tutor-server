@@ -53,6 +53,8 @@
 </head>
 <body class="min-h-screen bg-surface font-sans text-navy-900 antialiased" x-data="{ menu: false }">
 
+    @php $inApp = (bool) session('in_app'); @endphp
+    @unless ($inApp)
     {{-- Dark background behind the open menu (phone) --}}
     <div x-show="menu" x-transition.opacity @click="menu = false" class="fixed inset-0 z-40 bg-navy-950/50 backdrop-blur-sm lg:hidden" x-cloak></div>
 
@@ -146,9 +148,11 @@
             </form>
         </div>
     </aside>
+    @endunless
 
     {{-- Page --}}
-    <div class="lg:pl-72">
+    <div @class(['lg:pl-72' => ! $inApp])>
+        @unless ($inApp)
         {{-- Top bar --}}
         <header class="sticky top-0 z-30 border-b border-navy-100/70 bg-white/80 backdrop-blur-xl">
             <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
@@ -170,8 +174,9 @@
                 </div>
             </div>
         </header>
+        @endunless
 
-        <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <main @class(['mx-auto max-w-6xl px-4 sm:px-6', 'py-8' => ! $inApp, 'py-4' => $inApp])>
             @if (session('status'))
                 <div class="mb-6 flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 ring-1 ring-emerald-200">
                     <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>

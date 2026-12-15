@@ -34,6 +34,9 @@ Route::get('/', fn () => redirect()->route(match (true) {
     default => 'dashboard',
 }));
 
+// The phone app opens a web report (link made by POST /api/v1/web-link)
+Route::get('app/open', [\App\Http\Controllers\AppLinkController::class, 'open'])->middleware(['signed:relative', 'throttle:30,1'])->name('app.open');
+
 Route::middleware('guest')->group(function () {
     Route::get('login', [LoginController::class, 'show'])->name('login');
     Route::post('login', [LoginController::class, 'sendCode'])->middleware('throttle:login-code');
