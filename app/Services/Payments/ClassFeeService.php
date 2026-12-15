@@ -206,9 +206,7 @@ class ClassFeeService
                 if ($info['status'] === 'paid' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is already paid ('.$info['receipt_no'].').']);
                 }
-                if ($info['status'] === 'no_attendance' && ! $offline) {
-                    throw ValidationException::withMessages(['items' => $name.': no attendance in '.$info['label'].', so no fee.']);
-                }
+                // "No attendance" months can still be paid: the app / web only warns
                 $key = self::monthKey($row['category_id'], $month);
                 $lines[$key] = $this->line($row, $key, $name.' · '.$info['label'], ['fee_month' => $month.'-01']);
                 if (! empty($item['tute'])) {

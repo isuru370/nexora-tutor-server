@@ -179,7 +179,7 @@ class ClassFeeTest extends TestCase
             ->assertJsonPath('data.0.due', 1);
         $this->postJson('/api/v1/receipts/class-fees', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-01']],
-        ])->assertStatus(422);
+        ])->assertCreated(); // only a warning in the app
 
         // Class fee SMS (its own switch)
         $this->teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved'])->save();
@@ -187,7 +187,7 @@ class ClassFeeTest extends TestCase
         $this->postJson('/api/v1/receipts/class-fees', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-03']],
         ])->assertCreated()->assertJsonPath('data.sms_status', 'sent');
-        $this->assertStringContainsString('March 2027', $this->sms->sent[0]['message']);
+        $this->assertStringContainsString('March 2027', end($this->sms->sent)['message']);
     }
 
     public function test_web_pay_page(): void
