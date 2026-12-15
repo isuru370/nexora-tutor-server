@@ -1,13 +1,13 @@
 # Nexora Tutor on Coolify
 
 The repo has a `Dockerfile` and `docker-compose.yaml`. Coolify builds them from
-the public Git repo. Three containers run:
+the public Git repo. The database is a separate **Coolify MySQL resource**
+(it has backups). Two containers come from the compose file:
 
 | Service | What it does |
 |---|---|
 | `app` | The website and the app's API (Apache + PHP). On start: waits for MySQL, `migrate`, `optimize`. |
 | `scheduler` | `php artisan schedule:work`: class days close, 60-day inactive students, old codes removed. |
-| `mysql` | MySQL 8.4 with its data in a volume. |
 
 Report PDFs are made with the Chromium inside the image (nothing to install).
 
@@ -43,14 +43,18 @@ Coolify's Environment Variables.**
    | `APP_KEY` | the `base64:...` from step 1 |
    | `APP_URL` | `https://tutor.nexorait.lk` |
    | `DB_PASSWORD` | a long password |
-   | `DB_ROOT_PASSWORD` | another long password |
    | `SMS_DRIVER` / `SMS_BASE_URL` / `SMS_USER_ID` / `SMS_API_KEY` | from your laptop `.env` |
    | `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` / `MAIL_ENCRYPTION` | your SMTP |
    | `NEXORA_ADMIN_EMAIL` | your email |
    | `OTP_TEST_NUMBERS` / `OTP_TEST_CODE` | only for the Play Store review, else empty |
 
-   Leave `DB_HOST` empty (it is `mysql`, the service in the compose file).
+   | `DB_HOST` | the MySQL resource's internal host name (its id, e.g. `l0zrczrpqy0vh8cfi393gxii`) |
+   | `DB_DATABASE` / `DB_USERNAME` | as in the MySQL resource (`nexora_tutor_db` / `nexora_tutor`) |
+
+   `DB_PASSWORD` = the MySQL resource's **Normal user password**.
    Do **not** copy `DB_HOST=127.0.0.1` from your laptop.
+   Turn on **Connect To Predefined Network** in the app's settings, so it can
+   reach the MySQL resource.
 5. **Deploy.** The first build takes a few minutes.
 
 ## 3. After the first deploy
@@ -70,16 +74,8 @@ php artisan nexora:super-admin 0768971213
 
 ## 4. Backups
 
-The database is in the `mysql` volume. In Coolify set a **scheduled backup**
-(Server → Backups, or a scheduled task):
-
-```
-mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" nexora_tutor | gzip > /backup/nexora-$(date +%F).sql.gz
-```
-
-and keep a copy off the server (S3 / Google Drive). Or use a Coolify **MySQL
-database resource** (it has backups to S3 built in): create it, set `DB_HOST`
-to its internal host name, and delete the `mysql` service from the compose file.
+MySQL resource → **Backups**: add a daily scheduled backup, and an S3
+storage so a copy is kept off the server.
 
 ## 5. Updating
 
