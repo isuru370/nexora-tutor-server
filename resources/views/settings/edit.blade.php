@@ -12,7 +12,7 @@
 @endphp
 
 <x-layouts.app title="Settings · Nexora Tutor">
-    <h1 class="text-2xl font-bold tracking-tight">Settings</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">Settings</h1>
     <p class="mt-1 text-navy-500">Saved at once when you change something.</p>
 
     @if ($errors->any())

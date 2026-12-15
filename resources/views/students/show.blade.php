@@ -25,7 +25,7 @@
     <div class="mt-4 flex flex-wrap items-center gap-5">
         @include('students.partials.avatar', ['student' => $student, 'size' => 'h-20 w-20 text-2xl'])
         <div class="flex-1">
-            <h1 class="text-2xl font-semibold">{{ $student->initial_name }}</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-navy-900">{{ $student->initial_name }}</h1>
             <p class="mt-1 font-mono text-sm font-semibold text-navy-500">{{ $student->card_number }}</p>
         </div>
         <a href="{{ route('students.edit', $student->id) }}" class="rounded-xl px-4 py-2 font-medium text-navy-700 ring-1 ring-navy-100 hover:bg-white">Edit</a>
@@ -34,7 +34,7 @@
         <a href="{{ route('payments.index', ['student' => $student->id]) }}" class="btn-primary">Pay class fees</a>
     </div>
 
-    <dl class="mt-6 divide-y divide-navy-50 rounded-2xl bg-white ring-1 ring-navy-100">
+    <dl class="mt-6 divide-y divide-navy-50 panel">
         @foreach ($rows as $label => $value)
             @if (filled($value))
                 <div class="flex justify-between gap-4 px-5 py-3 text-sm">
@@ -53,7 +53,7 @@
         $admissions = $paidAdmission ? collect($admissions)->where('paid', true)->values()->all() : $admissions;
         $rs = fn ($v) => 'Rs. '.number_format((float) $v, 2);
     @endphp
-    <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100"
+    <section class="mt-6 panel p-5"
              x-data="{ open: @js(request()->boolean('admission') && $unpaid->isNotEmpty()) }">
         <div class="flex items-center justify-between gap-3">
             <h2 class="font-semibold">Admission</h2>

@@ -1,5 +1,5 @@
 <x-layouts.guest title="Log in · Nexora Tutor">
-    <h1 class="text-2xl font-semibold">Welcome to Nexora Tutor</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">Welcome to Nexora Tutor</h1>
     <p class="mt-2 text-navy-500">Enter your mobile number. We will send you a code by SMS.</p>
 
     <form method="POST" action="{{ route('login') }}" class="mt-8 space-y-5">

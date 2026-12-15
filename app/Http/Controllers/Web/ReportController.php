@@ -70,14 +70,29 @@ class ReportController extends Controller
             'students' => $this->reports->studentsByClass($f['class']),
         };
 
+        // Search (screen, PDF and Excel alike)
+        $data = $this->search($tab, $data, $f['q']);
         $title = $this->title($tab, $f, $data);
 
         if ($request->input('format') === 'xlsx' && $data !== null) {
             return $this->excel($request, $tab, $title, $data);
         }
 
+        // Long lists: pages on screen (PDF / Excel have every row)
+        $page = null;
+        if ($request->input('format') !== 'pdf' && isset(self::PER_PAGE[$tab]) && $data !== null) {
+            $list = $tab === 'students' ? $data : $data['rows'];
+            $page = new \Illuminate\Pagination\LengthAwarePaginator(
+                $list->forPage(\Illuminate\Pagination\Paginator::resolveCurrentPage(), self::PER_PAGE[$tab])->values(),
+                $list->count(),
+                self::PER_PAGE[$tab],
+                null,
+                ['path' => $request->url(), 'query' => $request->except('page')],
+            );
+        }
+
         $view = [
-            'tab' => $tab, 'tabs' => self::TABS, 'f' => $f, 'data' => $data, 'title' => $title,
+            'tab' => $tab, 'tabs' => self::TABS, 'f' => $f, 'data' => $data, 'title' => $title, 'page' => $page,
             'months' => AdmissionReport::months(),
             'categories' => ClassCategory::query()->with('tutorClass:id,name')->get()
                 ->sortBy(fn ($c) => ($c->tutorClass->name ?? '').' '.$c->name)->values(),
@@ -121,7 +136,54 @@ class ReportController extends Controller
         return [
             'month' => $month, 'from' => $from, 'to' => $to,
             'category' => $category, 'class' => $request->integer('class') ?: null,
+            'q' => mb_strtolower(trim((string) $request->input('q'))),
         ];
+    }
+
+    /** Rows on one screen page */
+    private const PER_PAGE = ['dues' => 50, 'summary' => 30, 'students' => 8, 'daily-attendance' => 60];
+
+    /** Tabs with a search box: student name / card, or class name */
+    public const SEARCH = [
+        'dues' => 'Student name or card',
+        'students' => 'Student name or card',
+        'summary' => 'Class name',
+        'daily-attendance' => 'Class name',
+    ];
+
+    private function search(string $tab, mixed $data, string $q): mixed
+    {
+        if ($q === '' || $data === null || ! isset(self::SEARCH[$tab])) {
+            return $data;
+        }
+        $has = fn (?string $text) => str_contains(mb_strtolower((string) $text), $q);
+        $student = fn ($s) => $s && ($has($s->initial_name) || $has($s->card_number));
+
+        if ($tab === 'students') {
+            return $data->map(fn ($g) => ['name' => $g['name'], 'students' => $g['students']->filter(fn ($e) => $student($e->student))->values()])
+                ->filter(fn ($g) => $g['students']->isNotEmpty())->values();
+        }
+
+        $rows = match ($tab) {
+            'dues' => $data['rows']->filter(fn ($r) => $student($r['student'])),
+            'summary' => $data['rows']->filter(fn ($r) => $has($r['name'])),
+            'daily-attendance' => $data['rows']->filter(fn ($r) => $has($r['session']->tutorClass?->name.' '.$r['session']->category?->name)),
+        };
+        $data['rows'] = $rows->values();
+
+        // Totals of what is shown
+        if ($tab === 'dues') {
+            $data['students'] = $data['rows']->pluck('student.id')->unique()->count();
+            $data['total'] = (float) $data['rows']->sum('amount');
+        }
+        if ($tab === 'summary') {
+            foreach (['students', 'expected', 'collected', 'due'] as $k) {
+                $data[$k] = $data['rows']->sum($k);
+            }
+            $data['percent'] = $data['rows']->where('days', '>', 0)->avg('percent') ?? 0.0;
+        }
+
+        return $data;
     }
 
     private function title(string $tab, array $f, $data): string

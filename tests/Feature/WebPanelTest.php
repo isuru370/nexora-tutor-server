@@ -110,6 +110,12 @@ class WebPanelTest extends TestCase
             ->assertSee('Grade 11 Maths')
             ->assertSee('50% discount')
             ->assertSee('13 class days');
+
+        // Classes list: search, day filter, page
+        $this->get('/classes?search=maths')->assertOk()->assertSee('Grade 11 Maths')->assertSee('1 class found');
+        $this->get('/classes?search=science')->assertOk()->assertSee('No classes found');
+        $this->get('/classes?day=6')->assertOk()->assertSee('Grade 11 Maths');
+        $this->get('/classes?day=1')->assertOk()->assertSee('No classes found');
     }
 
     public function test_the_web_form_shows_errors(): void

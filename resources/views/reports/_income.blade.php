@@ -25,7 +25,7 @@
 
 <div class="mt-3 grid grid-cols-3 gap-3">
     @foreach (\App\Services\Reports\Reports::TYPES as $key => $label)
-        <div class="rounded-3xl bg-white p-4 ring-1 ring-navy-100">
+        <div class="panel p-4">
             <div class="text-xs font-medium text-navy-500">{{ $label }}</div>
             <div class="mt-1 text-lg font-bold tracking-tight">{{ $rs($t[$key]) }}</div>
             <div class="text-[11px] text-navy-500">{{ $t['total'] > 0 ? round($t[$key] / $t['total'] * 100) : 0 }}% of income</div>
@@ -35,7 +35,7 @@
 
 @isset($data['by_class'])
     <div class="mt-4 grid gap-4 lg:grid-cols-3 print:grid-cols-3">
-        <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100">
+        <div class="panel p-5">
             <h3 class="font-semibold">Class fees by class</h3>
             @php $max = max(1, $data['by_class']->max('total') ?? 1); @endphp
             <ul class="mt-3 space-y-3">
@@ -49,7 +49,7 @@
                 @endforelse
             </ul>
         </div>
-        <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100">
+        <div class="panel p-5">
             <h3 class="font-semibold">Expenses by category</h3>
             <ul class="mt-3 divide-y divide-navy-50 text-sm">
                 @forelse ($data['by_expense'] as $x)
@@ -59,7 +59,7 @@
                 @endforelse
             </ul>
         </div>
-        <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100">
+        <div class="panel p-5">
             <h3 class="font-semibold">Income by payment method</h3>
             <ul class="mt-3 divide-y divide-navy-50 text-sm">
                 @forelse ($data['by_method'] as $m)

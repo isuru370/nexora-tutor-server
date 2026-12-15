@@ -73,6 +73,29 @@
     .chip {
         @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
     }
+    /* Inputs and selects in filter bars and forms */
+    .field {
+        @apply block rounded-xl border-0 bg-surface px-3 py-2.5 text-sm font-semibold text-navy-900 ring-1 ring-navy-100 transition placeholder:font-normal placeholder:text-navy-500/70 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:outline-none;
+    }
+    select.field {
+        @apply pr-9;
+    }
+    /* Tables: light header, soft rows */
+    .tbl {
+        @apply w-full text-sm;
+    }
+    .tbl thead tr {
+        @apply border-b border-navy-50 bg-navy-50/40 text-left text-xs font-semibold tracking-wide text-navy-500 uppercase;
+    }
+    .tbl th {
+        @apply px-4 py-3 whitespace-nowrap first:pl-5 last:pr-5;
+    }
+    .tbl td {
+        @apply px-4 py-3 first:pl-5 last:pr-5;
+    }
+    .tbl tbody tr {
+        @apply border-b border-navy-50 transition last:border-0 hover:bg-brand-50/40;
+    }
 }
 
 /* A little smaller everywhere (rem based: 15px instead of 16px) */

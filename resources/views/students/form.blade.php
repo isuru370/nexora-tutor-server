@@ -6,7 +6,7 @@
 
 <x-layouts.app :title="($editing ? 'Edit student' : 'New student').' · Nexora Tutor'">
     <a href="{{ $editing ? route('students.show', $student->id) : route('students.index') }}" class="text-sm font-medium text-brand-700 hover:underline">&larr; Back</a>
-    <h1 class="mt-3 text-2xl font-semibold">{{ $editing ? 'Edit '.$student->initial_name : 'New student' }}</h1>
+    <h1 class="mt-3 text-2xl font-bold tracking-tight text-navy-900">{{ $editing ? 'Edit '.$student->initial_name : 'New student' }}</h1>
     @if (! $editing && ($saved ?? null))
         <p class="mt-1 text-sm font-medium text-emerald-700">{{ $saved->initial_name }} ({{ $saved->card_number }}) saved. Add the next student below.</p>
     @endif
@@ -22,7 +22,7 @@
         @endif
 
         {{-- Main (same as the phone) --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+        <section class="panel p-5 sm:p-6">
             <h2 class="font-semibold">Student</h2>
 
             <div class="mt-4 flex flex-col gap-6 sm:flex-row">
@@ -91,7 +91,7 @@
         </section>
 
         {{-- More details (web) --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+        <section class="panel p-5 sm:p-6">
             <h2 class="font-semibold">More details <span class="text-sm font-normal text-navy-500">(all optional)</span></h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 @foreach ([

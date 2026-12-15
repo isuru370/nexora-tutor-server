@@ -89,7 +89,7 @@
 
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Class fees</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Class fees</h1>
                 <p class="mt-1 text-navy-500">Find the student, tick the months, pay.</p>
             </div>
             <a href="{{ route('receipts.index', ['type' => 'class_fee']) }}" class="text-sm font-semibold text-brand-700 hover:underline">Class fee receipts &rarr;</a>

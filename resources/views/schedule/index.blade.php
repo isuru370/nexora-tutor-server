@@ -54,7 +54,7 @@
         {{-- Heading --}}
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Schedule</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Schedule</h1>
                 <p class="mt-1 text-navy-500">
                     {{ $week->format('j M') }} – {{ $week->copy()->addDays(6)->format('j M Y') }}
                 </p>

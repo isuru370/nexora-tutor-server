@@ -5,11 +5,11 @@
         <div class="mt-1 text-3xl font-bold tracking-tight">{{ number_format($data['percent'], 1) }}%</div>
         <div class="mt-1 text-xs text-white/60">{{ $data['came'] }} came · {{ $data['absent'] }} absent</div>
     </div>
-    <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100">
+    <div class="panel p-5">
         <div class="text-xs font-medium text-navy-500">Class days held</div>
         <div class="mt-1 text-2xl font-bold">{{ $data['held'] }}</div>
     </div>
-    <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100">
+    <div class="panel p-5">
         <div class="text-xs font-medium text-navy-500">Cancelled</div>
         <div class="mt-1 text-2xl font-bold text-red-600">{{ $data['cancelled'] }}</div>
     </div>
@@ -29,7 +29,7 @@
             </tr>
         </thead>
         <tbody class="divide-y divide-navy-50">
-            @forelse ($data['rows'] as $r)
+            @forelse ($page ?? $data['rows'] as $r)
                 @php $s = $r['session']; @endphp
                 <tr @class(['bg-red-50/50 text-navy-500' => $r['cancelled'], 'hover:bg-surface' => ! $r['cancelled']])>
                     <td class="px-4 py-2 whitespace-nowrap font-medium">{{ $s->date->format('D, j M') }}</td>
@@ -63,3 +63,4 @@
         </tfoot>
     </table>
 </div>
+@if ($page)<div class="mt-4 print:hidden">{{ $page->links() }}</div>@endif

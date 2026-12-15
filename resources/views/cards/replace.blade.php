@@ -5,7 +5,7 @@
 @endphp
 
 <x-layouts.app title="Replace card · Nexora Tutor">
-    <h1 class="text-2xl font-bold tracking-tight">Replace card</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">Replace card</h1>
     <p class="mt-1 text-navy-500">The old card stops working and the new card goes to the student.</p>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-5">

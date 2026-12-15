@@ -2,14 +2,14 @@
     $rs = fn ($v) => 'Rs. '.number_format((float) $v, 2);
     $tz = \App\Services\Reports\AdmissionReport::tz();
     $query = array_filter(['month' => $filters['month'] ?? 'all', 'type' => $filters['type'], 'status' => $filters['status'], 'search' => $filters['search']]);
-    $select = 'rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500';
+    $select = 'field';
 @endphp
 
 <x-layouts.app title="Receipts · Nexora Tutor">
     <div x-data="{ cancel: null }" @keydown.escape.window="cancel = null">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Receipts</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Receipts</h1>
                 <p class="mt-1 text-navy-500">{{ $filters['month'] ? \Carbon\Carbon::createFromFormat('Y-m', $filters['month'])->format('F Y') : 'All months' }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -64,7 +64,7 @@
 
         {{-- List --}}
         @if ($receipts->isEmpty())
-            <div class="panel mt-6 p-10 text-center"><p class="font-semibold">No receipts</p></div>
+            <x-empty title="No receipts" icon="🧾">Nothing for these filters. Try another month or clear the search.</x-empty>
         @else
             <div class="panel mt-6 overflow-x-auto">
                 <table class="w-full text-sm">

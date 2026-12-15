@@ -78,7 +78,7 @@
     </script>
 
     <a href="{{ route('classes.index') }}" class="text-sm font-medium text-brand-700 hover:underline">&larr; All classes</a>
-    <h1 class="mt-3 text-2xl font-semibold">New class</h1>
+    <h1 class="mt-3 text-2xl font-bold tracking-tight text-navy-900">New class</h1>
     <p class="mt-1 text-navy-500">Fill in everything on this page and save once. Class days are made for every week.</p>
 
     <form method="POST" action="{{ route('classes.store') }}" x-data="classForm(@js($initial))" class="mt-6 space-y-6">
@@ -91,7 +91,7 @@
         @endif
 
         {{-- 1. Class --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+        <section class="panel p-5 sm:p-6">
             <h2 class="font-semibold">1. Class</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-3">
                 <div class="sm:col-span-3">
@@ -112,7 +112,7 @@
 
         {{-- 2. Categories --}}
         <template x-for="(c, i) in categories" :key="c.key">
-            <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6"
+            <section class="panel p-5 sm:p-6"
                      x-transition:enter="transition duration-200" x-transition:enter-start="opacity-0 -translate-y-2">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="font-semibold">

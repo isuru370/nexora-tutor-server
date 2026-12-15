@@ -24,7 +24,7 @@
 
     <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-semibold">{{ $class->name }}</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-navy-900">{{ $class->name }}</h1>
             <p class="mt-1 text-navy-500">
                 {{ collect([$class->grade ? 'Grade '.$class->grade->name : null, $class->subject?->name])->filter()->join(' · ') }}
                 · {{ $class->sessions_count }} class days
@@ -41,7 +41,7 @@
 
     <div class="mt-6 grid gap-4 md:grid-cols-2">
         @foreach ($class->categories as $category)
-            <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100">
+            <section class="panel p-5">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-lg font-semibold">{{ $category->name }}</h2>
                     <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-700">
@@ -288,7 +288,7 @@
         @if ($upcoming->isEmpty())
             <p class="mt-2 text-navy-500">No more class days.</p>
         @else
-            <ul class="mt-3 divide-y divide-navy-100 rounded-2xl bg-white ring-1 ring-navy-100">
+            <ul class="mt-3 divide-y divide-navy-100 panel">
                 @foreach ($upcoming as $session)
                     <li class="flex items-center justify-between px-5 py-3 text-sm">
                         <span class="font-medium">{{ $session->date->format('D, j M Y') }}</span>

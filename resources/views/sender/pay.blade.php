@@ -1,7 +1,7 @@
 <x-layouts.app title="Pay for the Sender ID · Nexora Tutor">
     <a href="{{ route('sender.show') }}" class="text-sm font-medium text-brand-700 hover:underline">&larr; SMS Sender ID</a>
 
-    <h1 class="mt-3 text-2xl font-semibold">ගෙවලා රිසිට්පත යවන්න</h1>
+    <h1 class="mt-3 text-2xl font-bold tracking-tight text-navy-900">ගෙවලා රිසිට්පත යවන්න</h1>
     <p class="mt-1 text-navy-500">
         Sender ID: <span class="font-mono font-semibold text-navy-900">{{ $tenant->sms_sender_name }}</span>
     </p>
@@ -13,7 +13,7 @@
     @endif
 
     {{-- 1. Bank --}}
-    <section class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+    <section class="mt-6 panel p-5 sm:p-6">
         <h2 class="text-lg font-semibold">1. මෙම ගිණුමට ගෙවන්න</h2>
 
         <div class="mt-4 rounded-xl bg-navy-900 p-5 text-white">
@@ -47,7 +47,7 @@
 
     {{-- 2. Receipt --}}
     <form method="POST" action="{{ route('sender.receipt') }}" enctype="multipart/form-data"
-          class="mt-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6"
+          class="mt-6 panel p-5 sm:p-6"
           x-data="{ preview: null, name: '' }">
         @csrf
         <h2 class="text-lg font-semibold">2. රිසිට්පත යවන්න</h2>

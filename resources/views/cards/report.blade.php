@@ -8,7 +8,7 @@
 <x-layouts.app title="Card replace report · Nexora Tutor">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold tracking-tight">Card replace report</h1>
+            <h1 class="text-2xl font-bold tracking-tight text-navy-900">Card replace report</h1>
             <p class="mt-1 text-navy-500">{{ $month ? \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') : 'All months' }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
@@ -20,7 +20,7 @@
         @include('reports._menu', ['active' => 'cards.report'])
 
     <form method="GET" class="panel mt-6 flex flex-wrap items-center gap-3 p-3">
-        <select name="month" onchange="this.form.submit()" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
+        <select name="month" onchange="this.form.submit()" class="field">
             @foreach ($months as $value => $label)
                 <option value="{{ $value }}" @selected($month === $value)>{{ $label }}</option>
             @endforeach
@@ -58,7 +58,7 @@
     </div>
 
     @if ($rows->isEmpty())
-        <div class="panel mt-6 p-10 text-center"><p class="font-semibold">No cards replaced {{ $month ? 'this month' : 'yet' }}</p></div>
+        <x-empty :title="'No cards replaced '.($month ? 'this month' : 'yet')" icon="🪪">Cards replaced from the student page or Replace card show here.</x-empty>
     @else
         <div class="panel mt-6 overflow-x-auto">
             <table class="w-full text-sm">

@@ -18,7 +18,7 @@
 
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Expenses</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Expenses</h1>
                 <p class="mt-1 text-navy-500">{{ \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') }} · taken off the income in Reports</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -31,12 +31,12 @@
         </div>
 
         <form method="GET" class="panel mt-6 flex flex-wrap items-center gap-3 p-3">
-            <select name="month" onchange="this.form.submit()" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
+            <select name="month" onchange="this.form.submit()" class="field">
                 @foreach ($months as $value => $text)
                     <option value="{{ $value }}" @selected($month === $value)>{{ $text }}</option>
                 @endforeach
             </select>
-            <select name="category" onchange="this.form.submit()" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-medium ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
+            <select name="category" onchange="this.form.submit()" class="field">
                 <option value="">All categories</option>
                 @foreach ($categories as $c)
                     <option value="{{ $c }}" @selected($category === $c)>{{ $c }}</option>

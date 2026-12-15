@@ -4,7 +4,7 @@
 @endphp
 
 <x-layouts.app title="SMS Sender ID · Nexora Tutor">
-    <h1 class="text-2xl font-semibold">SMS Sender ID</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">SMS Sender ID</h1>
     <p class="mt-1 text-navy-500">දෙමාපියන්ට ඔබේ පන්තියේ නමින්ම SMS යවන්න.</p>
 
     {{-- Where the tutor is now --}}
@@ -52,7 +52,7 @@
 
     {{-- Choose a name and accept --}}
     @if (in_array($status, ['none', 'rejected', 'payment'], true) && auth()->user()->isOwner())
-        <form method="POST" action="{{ route('sender.start') }}" class="mt-6 space-y-4 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+        <form method="POST" action="{{ route('sender.start') }}" class="mt-6 space-y-4 panel p-5 sm:p-6">
             @csrf
             <h2 class="text-lg font-semibold">{{ $status === 'payment' ? 'නම වෙනස් කරන්න' : 'ඔබට අවශ්‍ය නම' }}</h2>
 

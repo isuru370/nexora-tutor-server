@@ -1,38 +1,27 @@
 <x-layouts.app title="Students · Nexora Tutor">
     @include('cards._stock')
 
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-semibold">Students</h1>
-            <p class="mt-1 text-navy-500">{{ $students->total() }} {{ Str::plural('student', $students->total()) }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            @include('exports._buttons', ['route' => 'students.export', 'query' => array_filter(['search' => $search, 'grade' => $grade])])
-            <a href="{{ route('students.create') }}" class="btn-dark">
-                <span class="text-xl leading-none">+</span> New student
-            </a>
-        </div>
-    </div>
+    <x-page-header title="Students" :subtitle="number_format($students->total()).' '.Str::plural('student', $students->total()).($search || $grade ? ' found' : '')">
+        @include('exports._buttons', ['route' => 'students.export', 'query' => array_filter(['search' => $search, 'grade' => $grade])])
+        <a href="{{ route('students.create') }}" class="btn-dark"><span class="text-xl leading-none">+</span> New student</a>
+    </x-page-header>
 
-    <form method="GET" class="mt-6 flex flex-wrap gap-2">
-        <input name="search" value="{{ $search }}" placeholder="Name, card number or parent mobile"
-               class="min-w-0 flex-1 rounded-xl bg-white px-4 py-2.5 ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
-        <select name="grade" class="rounded-xl bg-white px-3 py-2.5 ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
+    <x-filters :reset="route('students.index')">
+        <x-search :value="$search" placeholder="Name, card number or parent mobile" />
+        <select name="grade" onchange="this.form.submit()" class="field">
             <option value="">All grades</option>
             @foreach ($grades as $name)
                 <option value="{{ $name }}" @selected($grade === $name)>Grade {{ $name }}</option>
             @endforeach
         </select>
-        <button class="rounded-xl bg-brand-500 px-4 py-2.5 font-semibold text-white hover:bg-brand-600">Search</button>
-    </form>
+    </x-filters>
 
     @if ($students->isEmpty())
-        <div class="mt-8 rounded-2xl bg-white p-10 text-center ring-1 ring-navy-100">
-            <h2 class="font-semibold">{{ $search || $grade ? 'No students found' : 'No students yet' }}</h2>
-            <p class="mt-1 text-navy-500">Add students here or from the phone app.</p>
-        </div>
+        <x-empty :title="$search || $grade ? 'No students found' : 'No students yet'" :icon="$search || $grade ? '🔍' : '🎓'">
+            {{ $search || $grade ? 'Try another name, card number or grade.' : 'Add students here or from the phone app.' }}
+        </x-empty>
     @else
-        <div class="mt-6 overflow-hidden rounded-2xl bg-white ring-1 ring-navy-100">
+        <div class="panel mt-6 overflow-hidden">
             <ul class="divide-y divide-navy-50">
                 @foreach ($students as $student)
                     <li>
@@ -50,6 +39,6 @@
                 @endforeach
             </ul>
         </div>
-        <div class="mt-4">{{ $students->links() }}</div>
+        <div class="mt-6">{{ $students->links() }}</div>
     @endif
 </x-layouts.app>

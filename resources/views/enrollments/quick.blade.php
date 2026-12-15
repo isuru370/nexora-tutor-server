@@ -52,7 +52,7 @@
              init() { this.$nextTick(() => this.$refs.search?.focus()) },
          }">
 
-        <h1 class="text-2xl font-bold tracking-tight">Add to class</h1>
+        <h1 class="text-2xl font-bold tracking-tight text-navy-900">Add to class</h1>
         <p class="mt-1 text-navy-500">Find the student, then choose the class.</p>
 
         @if ($errors->any())

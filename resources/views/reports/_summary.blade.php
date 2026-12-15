@@ -1,9 +1,9 @@
 {{-- Class summary (one month). $data = Reports::classSummary() --}}
 @php $rs = fn ($v) => number_format((float) $v, 2); @endphp
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100"><div class="text-xs text-navy-500">Students in classes</div><div class="mt-1 text-2xl font-bold">{{ $data['students'] }}</div></div>
-    <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100"><div class="text-xs text-navy-500">Fees expected</div><div class="mt-1 text-2xl font-bold">Rs. {{ $rs($data['expected']) }}</div></div>
-    <div class="rounded-3xl bg-white p-5 ring-1 ring-navy-100"><div class="text-xs text-navy-500">Collected</div><div class="mt-1 text-2xl font-bold text-emerald-700">Rs. {{ $rs($data['collected']) }}</div>
+    <div class="panel p-5"><div class="text-xs text-navy-500">Students in classes</div><div class="mt-1 text-2xl font-bold">{{ $data['students'] }}</div></div>
+    <div class="panel p-5"><div class="text-xs text-navy-500">Fees expected</div><div class="mt-1 text-2xl font-bold">Rs. {{ $rs($data['expected']) }}</div></div>
+    <div class="panel p-5"><div class="text-xs text-navy-500">Collected</div><div class="mt-1 text-2xl font-bold text-emerald-700">Rs. {{ $rs($data['collected']) }}</div>
         <div class="text-[11px] text-navy-500">{{ $data['expected'] > 0 ? round($data['collected'] / $data['expected'] * 100) : 0 }}% of expected</div></div>
     <div class="rounded-3xl bg-red-50 p-5 ring-1 ring-red-200"><div class="text-xs text-red-700">Still due</div><div class="mt-1 text-2xl font-bold text-red-700">Rs. {{ $rs($data['due']) }}</div></div>
 </div>
@@ -22,7 +22,7 @@
             </tr>
         </thead>
         <tbody class="divide-y divide-navy-50">
-            @foreach ($data['rows'] as $r)
+            @foreach ($page ?? $data['rows'] as $r)
                 <tr class="hover:bg-surface">
                     <td class="px-4 py-2.5">
                         <a href="{{ route('reports.show', ['tab' => 'class', 'month' => request('month'), 'category' => $r['category']->id]) }}" class="font-medium hover:text-brand-700">{{ $r['name'] }}</a>
@@ -57,3 +57,4 @@
     </table>
 </div>
 <p class="mt-2 text-[11px] text-navy-500">Expected = the fee of every paying student in the class that month (monthly: not counting months with no attendance when that rule is on; per class: days they came). Collected = payments for that month, whenever paid.</p>
+@if ($page)<div class="mt-4 print:hidden">{{ $page->links() }}</div>@endif

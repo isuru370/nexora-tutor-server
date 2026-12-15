@@ -1,5 +1,5 @@
 <x-layouts.guest title="Register · Nexora Tutor">
-    <h1 class="text-2xl font-semibold">Create your account</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">Create your account</h1>
     <p class="mt-2 text-navy-500">Your number {{ \App\Support\Phone::display(auth()->user()->mobile) }} is verified. What is your name?</p>
 
     <form method="POST" action="{{ route('register') }}" class="mt-8 space-y-5">

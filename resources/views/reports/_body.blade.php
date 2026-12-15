@@ -10,7 +10,7 @@
         </div>
         @include('reports._class')
     @else
-        <div class="rounded-3xl bg-white p-10 text-center ring-1 ring-navy-100"><p class="font-semibold">No classes yet</p></div>
+        <x-empty title="No classes yet" icon="📚" class="!mt-0">Create a class to see its attendance and fees here.</x-empty>
     @endif
 @elseif ($tab === 'summary')
     @include('reports._summary')

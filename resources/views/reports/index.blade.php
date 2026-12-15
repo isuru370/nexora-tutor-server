@@ -1,6 +1,6 @@
 @php
-    $select = 'rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500';
-    $date = 'rounded-xl border-0 bg-surface px-3 py-2 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500';
+    $select = 'field';
+    $date = 'field !py-2';
     $query = array_filter(match ($tab) {
         'class' => ['month' => $f['month'], 'category' => $f['category']],
         'income' => ['month' => $f['month']],
@@ -8,19 +8,13 @@
         'daily-income' => ['from' => $f['from']->toDateString(), 'to' => $f['to']->toDateString()],
         'summary' => ['month' => $f['month']],
         'dues', 'students' => ['class' => $f['class']],
-    });
+    }) + array_filter(['q' => $f['q']]);
 @endphp
 
 <x-layouts.app :title="$title.' · Nexora Tutor'">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-bold tracking-tight">Reports</h1>
-            <p class="mt-1 text-navy-500">{{ $title }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-            @include('exports._buttons', ['route' => 'reports.show', 'query' => ['tab' => $tab] + $query])
-        </div>
-    </div>
+    <x-page-header title="Reports" :subtitle="$title">
+        @include('exports._buttons', ['route' => 'reports.show', 'query' => ['tab' => $tab] + $query])
+    </x-page-header>
 
     @include('reports._menu', ['active' => $tab])
 
@@ -62,6 +56,9 @@
             <button class="btn-dark !py-2">Show</button>
             <span class="text-xs text-navy-500">Up to 3 months at a time.</span>
         @endif
+        @isset(\App\Http\Controllers\Web\ReportController::SEARCH[$tab])
+            <x-search name="q" :value="request('q')" :placeholder="\App\Http\Controllers\Web\ReportController::SEARCH[$tab]" />
+        @endisset
     </form>
 
     <div class="mt-6">

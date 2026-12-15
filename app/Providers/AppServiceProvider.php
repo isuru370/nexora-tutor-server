@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +25,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // One look for every list's page numbers
+        Paginator::defaultView('vendor.pagination.nexora');
+        Paginator::defaultSimpleView('vendor.pagination.nexora');
+
         // Catch N+1 queries early in development
         Model::preventLazyLoading(! $this->app->isProduction());
 

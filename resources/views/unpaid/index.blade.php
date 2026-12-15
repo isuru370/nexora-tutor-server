@@ -11,7 +11,7 @@
         @endphp
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Admission report</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Admission report</h1>
                 <p class="mt-1 text-navy-500">{{ $month ? \Carbon\Carbon::createFromFormat('Y-m', $month)->format('F Y') : 'All months' }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -31,7 +31,7 @@
         {{-- Filters --}}
         <form method="GET" class="panel mt-6 flex flex-wrap items-center gap-3 p-3">
             <input type="hidden" name="tab" value="{{ $tab }}">
-            <select name="month" onchange="this.form.submit()" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-semibold ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
+            <select name="month" onchange="this.form.submit()" class="field">
                 @foreach ($months as $value => $label)
                     <option value="{{ $value }}" @selected($month === $value)>{{ $label }}</option>
                 @endforeach

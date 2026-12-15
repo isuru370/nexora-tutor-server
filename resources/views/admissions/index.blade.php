@@ -8,7 +8,7 @@
 @endphp
 
 <x-layouts.app title="Admissions · Nexora Tutor">
-    <h1 class="text-2xl font-bold tracking-tight">Admissions</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">Admissions</h1>
     <p class="mt-1 text-navy-500">Fees a student pays when joining, and the fee for a new card.</p>
 
     {{-- Add --}}
@@ -69,7 +69,7 @@
                             <input name="amount" type="number" step="0.01" min="0" value="{{ (float) $a->amount }}" class="{{ $input }}">
                             @error('amount', $bag) <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                         </div>
-                        <select name="type" class="rounded-xl border-0 bg-surface py-2.5 pr-9 pl-3 text-sm font-medium ring-1 ring-navy-100 focus:ring-2 focus:ring-brand-500">
+                        <select name="type" class="field">
                             @foreach ($types as $k => [$l])
                                 <option value="{{ $k }}" @selected(($a->type ?: \App\Models\Admission::NEW_STUDENT) === $k)>{{ $l }}</option>
                             @endforeach

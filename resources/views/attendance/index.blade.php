@@ -3,7 +3,7 @@
 
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold tracking-tight">Attendance</h1>
+                <h1 class="text-2xl font-bold tracking-tight text-navy-900">Attendance</h1>
                 <p class="mt-1 text-navy-500">Scan the card with the camera or a USB scanner, or type the number.</p>
             </div>
             <a href="{{ route('settings.edit') }}" class="text-sm font-semibold text-brand-700 hover:underline">Time &amp; voice settings &rarr;</a>

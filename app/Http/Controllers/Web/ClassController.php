@@ -19,9 +19,39 @@ class ClassController extends Controller
     {
     }
 
-    public function index(): View
+    /** GET /classes?search=&grade=&subject=&day=  20 a page */
+    public function index(Request $request): View
     {
-        return view('classes.index', ['classes' => ClassQuery::list()->get()]);
+        $f = [
+            'search' => trim((string) $request->input('search')),
+            'grade' => $request->integer('grade') ?: null,
+            'subject' => $request->integer('subject') ?: null,
+            'day' => in_array($request->integer('day'), range(1, 7), true) ? $request->integer('day') : null,
+        ];
+
+        $classes = ClassQuery::list()
+            ->when($f['search'] !== '', fn ($q) => $q->where('name', 'like', '%'.$f['search'].'%'))
+            ->when($f['grade'], fn ($q) => $q->where('grade_id', $f['grade']))
+            ->when($f['subject'], fn ($q) => $q->where('subject_id', $f['subject']))
+            ->when($f['day'], fn ($q) => $q->whereHas('categories.schedules', fn ($s) => $s->where('day_of_week', $f['day'])))
+            ->paginate(20)
+            ->withQueryString();
+
+        // Students in each class (one query for the page)
+        $students = \App\Models\Enrollment::query()
+            ->where('enrollments.is_active', true)
+            ->whereIn('tutor_class_id', $classes->pluck('id'))
+            ->selectRaw('tutor_class_id, count(distinct student_id) as total')
+            ->groupBy('tutor_class_id')
+            ->pluck('total', 'tutor_class_id');
+
+        return view('classes.index', [
+            'classes' => $classes,
+            'students' => $students,
+            'f' => $f,
+            'grades' => \App\Models\Grade::query()->orderBy('name')->get(['id', 'name']),
+            'subjects' => \App\Models\Subject::query()->orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
     /** GET /classes/export?format=xlsx|pdf  one row per category */

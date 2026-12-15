@@ -6,7 +6,7 @@
 @endphp
 
 {{-- What a sender ID is, and what it costs (Sinhala) --}}
-<section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+<section class="panel p-5 sm:p-6">
     <h2 class="text-lg font-semibold">Sender ID එක කියන්නේ මොකක්ද?</h2>
     <p class="mt-2 leading-relaxed text-navy-700">
         ඔබ දෙමාපියන්ට SMS එකක් යවනකොට, ඒ SMS එක එවපු කෙනා විදිහට ඔවුන්ගේ ෆෝන් එකේ පෙනෙන නම තමයි <b>Sender ID</b> එක.
@@ -17,15 +17,15 @@
     <div class="mt-5 grid gap-3 sm:grid-cols-3">
         <div class="rounded-xl bg-navy-50 p-4">
             <div class="text-xs font-medium text-navy-500">Sender ID (එක් වරක් පමණයි)</div>
-            <div class="mt-1 text-2xl font-semibold">{{ $rs($fee) }}</div>
+            <div class="mt-1 text-2xl font-bold tracking-tight text-navy-900">{{ $rs($fee) }}</div>
         </div>
         <div class="rounded-xl bg-navy-50 p-4">
             <div class="text-xs font-medium text-navy-500">ඉංග්‍රීසි SMS 1 (අකුරු 160 දක්වා)</div>
-            <div class="mt-1 text-2xl font-semibold">{{ $rs($en) }}</div>
+            <div class="mt-1 text-2xl font-bold tracking-tight text-navy-900">{{ $rs($en) }}</div>
         </div>
         <div class="rounded-xl bg-navy-50 p-4">
             <div class="text-xs font-medium text-navy-500">සිංහල / දෙමළ SMS 1 (අකුරු 70 දක්වා)</div>
-            <div class="mt-1 text-2xl font-semibold">{{ $rs($si) }}</div>
+            <div class="mt-1 text-2xl font-bold tracking-tight text-navy-900">{{ $rs($si) }}</div>
         </div>
     </div>
 

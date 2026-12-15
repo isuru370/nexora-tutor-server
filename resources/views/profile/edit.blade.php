@@ -5,7 +5,7 @@
 @endphp
 
 <x-layouts.app title="My profile · Nexora Tutor">
-    <h1 class="text-2xl font-semibold">{{ $firstTime ? 'Complete your profile' : 'My profile' }}</h1>
+    <h1 class="text-2xl font-bold tracking-tight text-navy-900">{{ $firstTime ? 'Complete your profile' : 'My profile' }}</h1>
     <p class="mt-1 text-navy-500">
         @if ($firstTime)
             After you save, Nexora will check your profile and approve your account.
@@ -25,7 +25,7 @@
         @method('PUT')
 
         {{-- Photo + logo --}}
-        <section class="grid gap-6 rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:grid-cols-2 sm:p-6">
+        <section class="grid gap-6 panel p-5 sm:grid-cols-2 sm:p-6">
             @foreach ([
                 ['photo', 'Profile photo', $photo ? route('profile.photo').'?v='.$photo->version() : null, 'rounded-full'],
                 ['logo', 'Class logo', $logo ? route('profile.logo').'?v='.$logo->version() : null, 'rounded-2xl'],
@@ -51,7 +51,7 @@
         </section>
 
         {{-- Details --}}
-        <section class="rounded-2xl bg-white p-5 ring-1 ring-navy-100 sm:p-6">
+        <section class="panel p-5 sm:p-6">
             <h2 class="font-semibold">Details</h2>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
@@ -154,7 +154,7 @@
 
     {{-- SMS sender ID: own page --}}
     @if ($stage === \App\Support\TutorStage::READY && $user->isOwner() && $tenant->sms_sender_status !== 'approved')
-        <a href="{{ route('sender.show') }}" class="mt-6 flex items-center gap-3 rounded-2xl bg-white p-5 ring-1 ring-navy-100 hover:ring-brand-500">
+        <a href="{{ route('sender.show') }}" class="mt-6 flex items-center gap-3 panel p-5 hover:ring-brand-500">
             <span class="flex-1">
                 <span class="block font-semibold">SMS Sender ID</span>
                 <span class="text-sm text-navy-500">දෙමාපියන්ට ඔබේ පන්තියේ නමින් SMS යවන්න. මිල ගණන් බලන්න.</span>

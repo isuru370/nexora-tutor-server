@@ -1,6 +1,6 @@
 {{-- Students by class. $data = Reports::studentsByClass() --}}
-@forelse ($data as $group)
-    <section class="mb-4 break-inside-avoid overflow-hidden rounded-2xl bg-white ring-1 ring-navy-100">
+@forelse ($page ?? $data as $group)
+    <section class="mb-4 break-inside-avoid overflow-hidden panel">
         <div class="flex items-center justify-between bg-navy-50 px-4 py-2.5">
             <h3 class="font-semibold">{{ $group['name'] }}</h3>
             <span class="text-sm text-navy-500">{{ $group['students']->count() }} {{ Str::plural('student', $group['students']->count()) }}</span>
@@ -24,5 +24,6 @@
         </table>
     </section>
 @empty
-    <div class="rounded-3xl bg-white p-10 text-center ring-1 ring-navy-100"><p class="font-semibold">No students in classes yet</p></div>
+    <x-empty :title="request('q') ? 'No students found' : 'No students in classes yet'" icon="🎓" class="!mt-0" />
 @endforelse
+@if ($page)<div class="mt-4 print:hidden">{{ $page->links() }}</div>@endif
