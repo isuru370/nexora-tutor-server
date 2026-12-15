@@ -120,9 +120,9 @@ class ReceiptService
      *
      * @param  array<int, array<string, mixed>>  $lines
      */
-    public function payClassFees(Student $student, array $lines, string $clientUuid, ?User $by, string $method = 'cash', ?string $reference = null): Receipt
+    public function payClassFees(Student $student, array $lines, string $clientUuid, ?User $by, string $method = 'cash', ?string $reference = null, ?string $offlineNo = null, ?Carbon $paidAt = null): Receipt
     {
-        $receipt = $this->create($student, $lines, $clientUuid, $by, null, null);
+        $receipt = $this->create($student, $lines, $clientUuid, $by, $offlineNo, $paidAt);
         $receipt->forceFill(['payment_method' => $method, 'reference_no' => $reference])->save();
         $this->smsParent($receipt);
 

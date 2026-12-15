@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
  *   POST /api/v1/receipts/class-fees       {client_uuid, student_id, payment_method, reference_no?,
  *                                            items: [{enrollment_id, month: "2027-01", tute?} | {enrollment_id, session_id}]}
  *   POST /api/v1/students/{id}/tutes       {category_id, month}  give a month's tute later
+ *   GET  /api/v1/fees                      every student's fees (the phone keeps a copy for offline)
+ *   offline payments: + offline_receipt_no, paid_at, student_client_uuid (instead of student_id)
  */
 class ClassFeeController extends Controller
 {
@@ -28,14 +30,31 @@ class ClassFeeController extends Controller
         return response()->json(['data' => $this->fees->status($model), 'methods' => ClassFeeService::METHODS]);
     }
 
+    public function all(): JsonResponse
+    {
+        $students = Student::query()->where('is_active', true)
+            ->whereHas('enrollments', fn ($q) => $q->where('is_active', true))->get();
+
+        return response()->json([
+            'data' => $students->mapWithKeys(fn (Student $s) => [$s->id => $this->fees->status($s)]),
+            'methods' => ClassFeeService::METHODS,
+        ]);
+    }
+
     public function pay(Request $request): JsonResponse
     {
         $data = self::validated($request);
-        $student = Student::query()->findOrFail($data['student_id']);
-        $receipt = $this->fees->pay($student, $data['items'], $data['payment_method'] ?? 'cash', $data['reference_no'] ?? null, $data['client_uuid'], $request->user());
+        $student = isset($data['student_id'])
+            ? Student::query()->findOrFail($data['student_id'])
+            : Student::query()->where('client_uuid', $data['student_client_uuid'])->firstOrFail();
+        $receipt = $this->fees->pay(
+            $student, $data['items'], $data['payment_method'] ?? 'cash', $data['reference_no'] ?? null, $data['client_uuid'], $request->user(),
+            $data['offline_receipt_no'] ?? null, isset($data['paid_at']) ? \Illuminate\Support\Carbon::parse($data['paid_at']) : null,
+        );
+        $receipt->loadMissing('items', 'student');
 
         return response()->json(
-            ['data' => $this->receipts->toApi($receipt->loadMissing('items', 'student'))],
+            ['data' => $this->receipts->toApi($receipt, $this->receipts->duplicates(collect([$receipt])))],
             $receipt->wasRecentlyCreated ? 201 : 200,
         );
     }
@@ -53,7 +72,10 @@ class ClassFeeController extends Controller
     {
         return $request->validate([
             'client_uuid' => ['required', 'uuid'],
-            'student_id' => ['required', 'integer'],
+            'student_id' => ['required_without:student_client_uuid', 'nullable', 'integer'],
+            'student_client_uuid' => ['required_without:student_id', 'nullable', 'uuid'],
+            'offline_receipt_no' => ['nullable', 'string', 'max:30'],
+            'paid_at' => ['nullable', 'date'],
             'payment_method' => ['nullable', Rule::in(array_keys(ClassFeeService::METHODS))],
             'reference_no' => ['nullable', 'string', 'max:60'],
             'items' => ['required', 'array', 'min:1', 'max:60'],

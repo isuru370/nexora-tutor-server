@@ -91,6 +91,18 @@ class ClassFeeTest extends TestCase
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-01']],
         ])->assertStatus(422)->assertJsonPath('errors.items.0', 'Grade 11 Maths · Theory: January 2027 is already paid (RCE-00001).');
 
+        // A phone without internet also took January: saved (money taken) and shown as a duplicate
+        $this->postJson('/api/v1/receipts/class-fees', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'offline_receipt_no' => 'OFF-A7K2-0001', 'paid_at' => '2027-01-05T09:00:00+05:30',
+            'items' => [['enrollment_id' => $theory, 'month' => '2027-01']],
+        ])->assertCreated()
+            ->assertJsonPath('data.offline_receipt_no', 'OFF-A7K2-0001')
+            ->assertJsonPath('data.items.0.duplicate', true);
+        \App\Models\Receipt::query()->withoutGlobalScope('tenant')->where('offline_receipt_no', 'OFF-A7K2-0001')->first()->forceFill(['cancelled_at' => now(), 'cancel_reason' => 'Paid twice'])->save();
+
+        // Every student's fees for the phone's offline copy
+        $this->getJson('/api/v1/fees')->assertOk()->assertJsonPath("data.{$id}.0.months.0.status", 'paid');
+
         // Not a month of this class
         $this->postJson('/api/v1/receipts/class-fees', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-06']],

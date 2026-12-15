@@ -61,6 +61,7 @@ Route::prefix('v1')->group(function () {
             Route::get('students/{student}/admissions', [ReceiptController::class, 'studentAdmissions'])->whereNumber('student');
             Route::post('receipts/admissions', [ReceiptController::class, 'payAdmissions']);
             Route::post('receipts/class-fees', [ClassFeeController::class, 'pay']);
+            Route::get('fees', [ClassFeeController::class, 'all']);
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense');

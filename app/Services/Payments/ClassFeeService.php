@@ -166,8 +166,13 @@ class ClassFeeService
     /**
      * Pay months / days. $items: [{enrollment_id, month: "2027-01"} | {enrollment_id, session_id}], tute: true
      */
-    public function pay(Student $student, array $items, string $method, ?string $reference, string $clientUuid, ?User $by = null): Receipt
+    /**
+     * $offlineNo: paid on a phone without internet (OFF-A7K2-0001). The money
+     * was taken, so a month already paid is saved too and shows as a Duplicate.
+     */
+    public function pay(Student $student, array $items, string $method, ?string $reference, string $clientUuid, ?User $by = null, ?string $offlineNo = null, ?\Illuminate\Support\Carbon $paidAt = null): Receipt
     {
+        $offline = $offlineNo !== null;
         if ($done = Receipt::query()->where('client_uuid', $clientUuid)->first()) {
             return $done->load('items', 'student');
         }
@@ -198,10 +203,10 @@ class ClassFeeService
                 if (! $info) {
                     throw ValidationException::withMessages(['items' => $name.': '.($month ?: 'this month').' is not a month of this class for '.$student->initial_name.'.']);
                 }
-                if ($info['status'] === 'paid') {
+                if ($info['status'] === 'paid' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is already paid ('.$info['receipt_no'].').']);
                 }
-                if ($info['status'] === 'no_attendance') {
+                if ($info['status'] === 'no_attendance' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': no attendance in '.$info['label'].', so no fee.']);
                 }
                 $key = self::monthKey($row['category_id'], $month);
@@ -215,7 +220,7 @@ class ClassFeeService
                 if (! $info) {
                     throw ValidationException::withMessages(['items' => $name.': '.$student->initial_name.' did not come on that day.']);
                 }
-                if ($info['status'] === 'paid') {
+                if ($info['status'] === 'paid' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is already paid ('.$info['receipt_no'].').']);
                 }
                 $key = self::dayKey($sessionId);
@@ -223,7 +228,7 @@ class ClassFeeService
             }
         }
 
-        $receipt = $this->receipts->payClassFees($student, array_values($lines), $clientUuid, $by, $method, filled($reference) ? trim($reference) : null);
+        $receipt = $this->receipts->payClassFees($student, array_values($lines), $clientUuid, $by, $method, filled($reference) ? trim($reference) : null, $offlineNo, $paidAt);
 
         foreach ($tutes as [$categoryId, $month]) {
             StudentTute::query()->firstOrCreate(
