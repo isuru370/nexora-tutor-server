@@ -172,7 +172,7 @@
                                                 <span x-text="isPicked(c, m.month) ? 'Paying now' : statusText(m)"></span>
                                                 <span x-show="m.receipt_no" class="font-mono" x-text="' · ' + m.receipt_no"></span>
                                             </div>
-                                            <div class="mt-1 text-xs opacity-70" x-text="m.attendance + (m.attendance === 1 ? ' day came' : ' days came')"></div>
+                                            <div class="mt-1 text-xs opacity-70" x-text="m.attendance + (m.attendance === 1 ? ' day present' : ' days present')"></div>
                                             {{-- Tute --}}
                                             <template x-if="isPicked(c, m.month)">
                                                 <label @click.stop class="mt-2 flex items-center gap-1.5 text-xs font-semibold">
@@ -191,7 +191,7 @@
                             {{-- Per class day --}}
                             <template x-if="c.fee_type !== 'monthly'">
                                 <div class="mt-4">
-                                    <p x-show="c.days.length === 0" class="text-sm text-navy-500">No class days came yet.</p>
+                                    <p x-show="c.days.length === 0" class="text-sm text-navy-500">No class days present yet.</p>
                                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
                                         <template x-for="d in c.days" :key="d.session_id">
                                             <div class="rounded-2xl p-3 ring-1 transition" @click="toggleDay(c, d)"

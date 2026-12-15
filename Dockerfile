@@ -30,7 +30,7 @@ RUN php -r 'exit(version_compare(PHP_VERSION, "8.3.36", ">=") ? 0 : 1);' \
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git unzip curl ca-certificates libzip-dev libonig-dev libpng-dev libjpeg-dev \
         libfreetype6-dev libicu-dev libxml2-dev \
-        chromium fonts-noto-core fonts-noto-ui-core fonts-liberation \
+        default-mysql-client chromium fonts-noto-core fonts-noto-ui-core fonts-liberation \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo_mysql mbstring gd zip intl exif opcache \
     && rm -rf /var/lib/apt/lists/*

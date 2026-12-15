@@ -19,9 +19,9 @@
         [$c['unpaid'] ?? 0, 'Unpaid', 'text-red-600'],
         [$c['free'] ?? 0, 'Free card', 'text-sky-700'],
         [$c['no_attendance'] ?? 0, 'No attendance (no fee)', 'text-navy-500'],
-        [$data['alerts'], 'Came, but not paid', 'text-red-600'],
+        [$data['alerts'], 'Present, not paid', 'text-red-600'],
     ] as [$n, $label, $color])
-        <div @class(['px-3 py-3 text-center', 'bg-red-50' => $label === 'Came, but not paid', 'bg-white' => $label !== 'Came, but not paid'])>
+        <div @class(['px-3 py-3 text-center', 'bg-red-50' => $label === 'Present, not paid', 'bg-white' => $label !== 'Present, not paid'])>
             <div class="text-2xl font-bold {{ $color }}">{{ $n }}</div>
             <div class="text-[11px] text-navy-500">{{ $label }}</div>
         </div>
@@ -42,7 +42,7 @@
                 @foreach ($data['days'] as $d)
                     <th class="px-1.5 py-2 text-center leading-tight">{{ $d->date->format('d') }}<br><span class="font-normal opacity-80">{{ $d->date->format('D') }}</span></th>
                 @endforeach
-                <th class="px-2 py-2">Came</th>
+                <th class="px-2 py-2">Present</th>
                 <th class="px-2 py-2">Absent</th>
                 <th class="px-2 py-2">%</th>
                 <th class="px-2 py-2">{{ $data['monthly'] ? \Carbon\Carbon::createFromFormat('Y-m', $data['month'])->format('M').' fee' : 'Fee' }}</th>
@@ -87,7 +87,7 @@
     </table>
 </div>
 <p class="mt-2 text-[11px] leading-relaxed text-navy-500">
-    ✔ came · ✘ absent · - not in the class that day (joined later). Total row under a day = students who came that day.
+    ✔ present · ✘ absent · - not in the class that day (joined later). Total row under a day = students present that day.
     Only class days held so far are shown. Fee = payments for this {{ $data['monthly'] ? 'month' : 'month\'s class days' }}, whatever day they were paid.
-    Red rows: came to class but not (fully) paid.
+    Red rows: present in class but not (fully) paid.
 </p>

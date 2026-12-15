@@ -56,5 +56,5 @@
         </tfoot>
     </table>
 </div>
-<p class="mt-2 text-[11px] text-navy-500">Expected = the fee of every paying student in the class that month (monthly: not counting months with no attendance when that rule is on; per class: days they came). Collected = payments for that month, whenever paid.</p>
+<p class="mt-2 text-[11px] text-navy-500">Expected = the fee of every paying student in the class that month (monthly: not counting months with no attendance when that rule is on; per class: days they were present). Collected = payments for that month, whenever paid.</p>
 @if ($page)<div class="mt-4 print:hidden">{{ $page->links() }}</div>@endif

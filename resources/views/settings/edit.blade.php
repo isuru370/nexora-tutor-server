@@ -181,7 +181,7 @@
             <div class="mt-5 flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
                 <span>
                     <span class="block font-semibold">No attendance, no fee</span>
-                    <span class="text-sm text-navy-500">A past month the student never came is not counted as unpaid.</span>
+                    <span class="text-sm text-navy-500">A past month the student was never present is not counted as unpaid.</span>
                 </span>
                 <button name="payment_no_attendance" value="{{ $tenant->payment_no_attendance ? 0 : 1 }}" role="switch" aria-checked="{{ $tenant->payment_no_attendance ? 'true' : 'false' }}"
                         @class(['relative h-7 w-12 shrink-0 rounded-full transition', 'bg-brand-600' => $tenant->payment_no_attendance, 'bg-navy-100' => ! $tenant->payment_no_attendance])>

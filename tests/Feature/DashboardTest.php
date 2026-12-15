@@ -58,7 +58,7 @@ class DashboardTest extends TestCase
             ->assertSeeText('1/1 present')
             ->assertSee('Now')
             ->assertSee('ID cards')
-            ->assertSee('Income today')->assertSee('Profit')->assertSee('Came, but not paid')
+            ->assertSee('Income today')->assertSee('Profit')->assertSee('Present, not paid')
             ->assertSee('Last 6 months')->assertSee('Latest receipts');
 
         // The same for the app (JSON)

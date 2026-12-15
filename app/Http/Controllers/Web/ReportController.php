@@ -248,7 +248,7 @@ class ReportController extends Controller
 
         if ($tab === 'class') {
             $status = ['paid' => 'Paid', 'part' => 'Partly paid', 'unpaid' => 'Unpaid', 'free' => 'Free card', 'no_attendance' => 'No attendance', 'no_fee' => 'No fee set'];
-            $header = ['#', 'Card', 'Student', ...$data['days']->map(fn ($d) => $d->date->format('d D'))->all(), 'Came', 'Absent', '%', 'Fee', 'Paid on', 'Paid (Rs.)'];
+            $header = ['#', 'Card', 'Student', ...$data['days']->map(fn ($d) => $d->date->format('d D'))->all(), 'Present', 'Absent', '%', 'Fee', 'Paid on', 'Paid (Rs.)'];
             $rows = $data['rows']->values()->map(fn ($r, $i) => [
                 $i + 1, $r['card'], $r['name'],
                 ...array_map(fn ($m) => $m === null ? '-' : ($m ? '✔' : '✘'), $r['marks']),
@@ -267,7 +267,7 @@ class ReportController extends Controller
             ])->all();
             $rows[] = ['Total', null, null, null, $data['held'].' held', null, $data['came'], $data['absent'], $data['percent'].'%'];
 
-            return Export::respond($request, $title, ['Date', 'Class', 'Category', 'Time', 'Status', 'In class', 'Came', 'Absent', '%'], $rows, [16, 24, 14, 14, 10, 9, 8, 8, 8], wide: true);
+            return Export::respond($request, $title, ['Date', 'Class', 'Category', 'Time', 'Status', 'In class', 'Present', 'Absent', '%'], $rows, [16, 24, 14, 14, 10, 9, 8, 8, 8], wide: true);
         }
 
         // Income (daily rows)
