@@ -34,6 +34,22 @@
         <a href="{{ route('payments.index', ['student' => $student->id]) }}" class="btn-primary">Pay class fees</a>
     </div>
 
+    {{-- Active / inactive (never deleted) --}}
+    @if (! $student->is_active)
+        <div class="mt-6 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
+            <div class="flex-1 text-sm text-amber-900">
+                <b>Inactive</b> since {{ $student->inactive_at?->timezone(config('services.nexora.timezone', 'Asia/Colombo'))->format('j M Y') }}
+                · {{ $student->inactive_reason === 'no_attendance' ? 'no attendance for '.\App\Services\Students\InactiveStudents::DAYS.' days' : 'switched off' }}.
+                Scanning the card makes the student active again.
+            </div>
+            <form method="POST" action="{{ route('students.active', $student->id) }}">
+                @csrf
+                <input type="hidden" name="active" value="1">
+                <button class="btn-dark !py-2">Make active</button>
+            </form>
+        </div>
+    @endif
+
     <dl class="mt-6 divide-y divide-navy-50 panel">
         @foreach ($rows as $label => $value)
             @if (filled($value))
@@ -140,4 +156,13 @@
             </div>
         @endif
     </section>
+
+    @if ($student->is_active)
+        <form method="POST" action="{{ route('students.active', $student->id) }}" class="mt-8 text-right"
+              onsubmit="return confirm('Make {{ $student->initial_name }} inactive? Nothing is deleted. Scanning the card makes the student active again.')">
+            @csrf
+            <input type="hidden" name="active" value="0">
+            <button class="text-sm font-semibold text-navy-500 hover:text-red-600">Make inactive</button>
+        </form>
+    @endif
 </x-layouts.app>

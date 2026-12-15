@@ -22,11 +22,15 @@ class StudentController extends Controller
 
     public function index(Request $request): View
     {
+        $status = in_array($request->input('status'), ['active', 'inactive'], true) ? $request->input('status') : null;
+
         return view('students.index', [
-            'students' => StudentQuery::search($request->input('search'), $request->input('grade'))->paginate(30)->withQueryString(),
+            'students' => StudentQuery::search($request->input('search'), $request->input('grade'), $status)->paginate(30)->withQueryString(),
             'grades' => Grade::query()->orderBy('name')->pluck('name'),
             'search' => $request->input('search'),
             'grade' => $request->input('grade'),
+            'status' => $status,
+            'inactiveCount' => Student::query()->where('is_active', false)->count(),
         ]);
     }
 
@@ -162,6 +166,15 @@ class StudentController extends Controller
             'student' => Student::query()->with('grade')->findOrFail($student),
             'grades' => $this->grades(),
         ]);
+    }
+
+    /** POST /students/{id}/active: switch on / off (never deleted) */
+    public function active(Request $request, int $student): RedirectResponse
+    {
+        $model = Student::query()->findOrFail($student);
+        $request->boolean('active') ? $model->activate() : $model->deactivate();
+
+        return back()->with('status', $model->initial_name.($model->is_active ? ' is active again.' : ' is now inactive.'));
     }
 
     public function update(StudentRequest $request, int $student): RedirectResponse

@@ -44,6 +44,7 @@ class AttendanceController extends Controller
             'reason' => 'ok',
             'student' => (new StudentResource($result['student']))->resolve($request),
             'classes' => $result['classes'],
+            'reactivated' => $result['reactivated'] ?? false,   // was inactive, turned on by this scan
         ]);
     }
 

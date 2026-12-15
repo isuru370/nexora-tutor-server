@@ -10,9 +10,12 @@ use Illuminate\Database\Eloquent\Builder;
 class StudentQuery
 {
     /** @return Builder<Student> */
-    public static function search(?string $search = null, ?string $grade = null): Builder
+    /** $status: active | inactive | null (all) */
+    public static function search(?string $search = null, ?string $grade = null, ?string $status = null): Builder
     {
-        $query = Student::query()->with('grade')->orderBy('initial_name');
+        $query = Student::query()->with('grade')->orderBy('initial_name')
+            ->when($status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false));
 
         $search = trim((string) $search);
         if ($search !== '') {

@@ -52,6 +52,16 @@ class StudentController extends Controller
         return new StudentResource(Student::query()->with('grade')->findOrFail($student));
     }
 
+    /** POST /students/{id}/active {active: true|false}: switch on / off (never deleted) */
+    public function active(\Illuminate\Http\Request $request, int $student): StudentResource
+    {
+        $request->validate(['active' => ['required', 'boolean']]);
+        $model = \App\Models\Student::query()->findOrFail($student);
+        $request->boolean('active') ? $model->activate() : $model->deactivate();
+
+        return new StudentResource($model->fresh('grade'));
+    }
+
     public function update(StudentRequest $request, int $student): StudentResource
     {
         $model = Student::query()->findOrFail($student);

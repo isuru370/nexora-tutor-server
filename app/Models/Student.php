@@ -43,7 +43,27 @@ class Student extends Model
             'birthday' => 'date',
             'is_active' => 'boolean',
             'photo_updated_at' => 'datetime',
+            'inactive_at' => 'datetime',
         ];
+    }
+
+    public const INACTIVE_MANUAL = 'manual';
+    public const INACTIVE_NO_ATTENDANCE = 'no_attendance';
+
+    /** Switch off (by the tutor, or 60 days with no attendance). Never deleted. */
+    public function deactivate(string $reason = self::INACTIVE_MANUAL): void
+    {
+        if ($this->is_active) {
+            $this->forceFill(['is_active' => false, 'inactive_at' => now(), 'inactive_reason' => $reason])->save();
+        }
+    }
+
+    /** Switch on again (by the tutor, or the student came back and scanned the card) */
+    public function activate(): void
+    {
+        if (! $this->is_active) {
+            $this->forceFill(['is_active' => true, 'inactive_at' => null, 'inactive_reason' => null])->save();
+        }
     }
 
     public function grade(): BelongsTo

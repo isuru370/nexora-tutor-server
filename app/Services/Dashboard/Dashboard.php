@@ -55,6 +55,7 @@ class Dashboard
             'stats' => [
                 'classes' => TutorClass::query()->count(),
                 'students' => Student::query()->where('is_active', true)->count(),
+                'inactive' => Student::query()->where('is_active', false)->count(),
                 'today' => $sessions->where('status', '!=', ClassSession::CANCELLED)->count(),
                 'present' => (int) $present->sum(),
             ],

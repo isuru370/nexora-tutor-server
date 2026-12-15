@@ -188,6 +188,16 @@
                     <span @class(['absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition', 'translate-x-5' => $tenant->payment_no_attendance])></span>
                 </button>
             </div>
+            <div class="mt-3 flex items-center justify-between gap-4 rounded-2xl bg-surface p-4">
+                <span>
+                    <span class="block font-semibold">Inactive after {{ \App\Services\Students\InactiveStudents::DAYS }} days</span>
+                    <span class="text-sm text-navy-500">A student who does not come for {{ \App\Services\Students\InactiveStudents::DAYS }} days becomes inactive (not deleted). Scanning the card makes them active again.</span>
+                </span>
+                <button name="auto_inactive" value="{{ $tenant->auto_inactive ? 0 : 1 }}" role="switch" aria-checked="{{ $tenant->auto_inactive ? 'true' : 'false' }}"
+                        @class(['relative h-7 w-12 shrink-0 rounded-full transition', 'bg-brand-600' => $tenant->auto_inactive, 'bg-navy-100' => ! $tenant->auto_inactive])>
+                    <span @class(['absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition', 'translate-x-5' => $tenant->auto_inactive])></span>
+                </button>
+            </div>
         </form>
 
         {{-- ---------- Receipts ---------- --}}

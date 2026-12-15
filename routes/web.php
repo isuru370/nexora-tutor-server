@@ -105,6 +105,7 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('students/{student}', [StudentController::class, 'show'])->whereNumber('student')->name('students.show');
         Route::get('students/{student}/edit', [StudentController::class, 'edit'])->whereNumber('student')->name('students.edit');
         Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student')->name('students.update');
+        Route::post('students/{student}/active', [StudentController::class, 'active'])->whereNumber('student')->name('students.active');
         Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student')->name('students.photo');
 
         // Replace a card (needs the old card, the new card, a reason; fee or free)

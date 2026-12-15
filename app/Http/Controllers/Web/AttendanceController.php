@@ -36,6 +36,7 @@ class AttendanceController extends Controller
             'student' => (new StudentResource($result['student']))->resolve($request)
                 + ['photo' => $result['student']->hasPhoto() ? route('students.photo', $result['student']->id).'?v='.$result['student']->photo_updated_at->timestamp : null],
             'classes' => $result['classes'],
+            'reactivated' => $result['reactivated'] ?? false,   // was inactive, turned on by this scan
         ]);
     }
 

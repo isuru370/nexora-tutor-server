@@ -16,6 +16,13 @@ Artisan::command('sessions:close', function () {
 })->purpose('Close class days 2 hours after they end');
 Schedule::command('sessions:close')->everyFifteenMinutes()->withoutOverlapping();
 
+// Students who did not come for 60 days become inactive (not deleted)
+Artisan::command('students:inactive', function () {
+    $done = app(App\Services\Students\InactiveStudents::class)->run();
+    $this->info('Made inactive: '.array_sum($done).' students ('.count($done).' tutors)');
+})->purpose('Students with no attendance for 60 days become inactive');
+Schedule::command('students:inactive')->dailyAt('02:30')->withoutOverlapping();
+
 // Make a NexoraIT staff member a super admin (they log in once first):
 //   php artisan nexora:super-admin 0771234567
 Artisan::command('nexora:super-admin {mobile} {--remove}', function (string $mobile) {

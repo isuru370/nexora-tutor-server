@@ -8,6 +8,11 @@
 
     <x-filters :reset="route('students.index')">
         <x-search :value="$search" placeholder="Name, card number or parent mobile" />
+        <select name="status" onchange="this.form.submit()" class="field">
+            <option value="">Active + inactive</option>
+            <option value="active" @selected($status === 'active')>Active only</option>
+            <option value="inactive" @selected($status === 'inactive')>Inactive ({{ $inactiveCount }})</option>
+        </select>
         <select name="grade" onchange="this.form.submit()" class="field">
             <option value="">All grades</option>
             @foreach ($grades as $name)
@@ -17,8 +22,8 @@
     </x-filters>
 
     @if ($students->isEmpty())
-        <x-empty :title="$search || $grade ? 'No students found' : 'No students yet'" :icon="$search || $grade ? '🔍' : '🎓'">
-            {{ $search || $grade ? 'Try another name, card number or grade.' : 'Add students here or from the phone app.' }}
+        <x-empty :title="$search || $grade || $status ? 'No students found' : 'No students yet'" :icon="$search || $grade || $status ? '🔍' : '🎓'">
+            {{ $search || $grade || $status ? 'Try another name, card number, grade or status.' : 'Add students here or from the phone app.' }}
         </x-empty>
     @else
         <div class="panel mt-6 overflow-hidden">
@@ -33,6 +38,9 @@
                                     {{ collect([$student->grade ? 'Grade '.$student->grade->name : null, \App\Support\Phone::display($student->guardian_mobile)])->filter()->join(' · ') }}
                                 </p>
                             </div>
+                            @unless ($student->is_active)
+                                <span class="chip bg-amber-50 text-amber-700 ring-1 ring-amber-200" title="{{ $student->inactive_reason === 'no_attendance' ? 'No attendance for 60 days' : 'Switched off' }}">Inactive</span>
+                            @endunless
                             <span class="rounded-lg bg-navy-50 px-2.5 py-1 font-mono text-xs font-semibold text-navy-700">{{ $student->card_number }}</span>
                         </a>
                     </li>

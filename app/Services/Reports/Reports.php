@@ -92,7 +92,7 @@ class Reports
                 ->whereIn('class_category_id', $ids)
                 ->where('enrollments.is_active', true)
                 ->where('created_at', '<=', $end->utc())
-                ->with('student:id,initial_name,card_number', 'feeOption')
+                ->with('student:id,initial_name,card_number,is_active,inactive_at', 'feeOption')
                 ->get()
                 ->groupBy('class_category_id');
 
@@ -117,7 +117,8 @@ class Reports
                 $monthly = $category->fee_type === 'monthly';
                 $days = $allDays->get($category->id, collect())->values();
                 $enrollments = $allEnrollments->get($category->id, collect())
-                    ->filter(fn ($e) => $e->student)
+                    // inactive since before this month: not in this month's sheet
+                    ->filter(fn ($e) => $e->student && ($e->student->is_active || ! $e->student->inactive_at || $e->student->inactive_at->gte($start)))
                     ->sortBy(fn ($e) => $e->student->card_number)
                     ->values();
                 $items = $allItems->get($category->id, collect())

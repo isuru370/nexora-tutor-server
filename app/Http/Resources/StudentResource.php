@@ -31,6 +31,8 @@ class StudentResource extends JsonResource
             'address' => $this->address,
             'note' => $this->note,
             'is_active' => $this->is_active,
+            'inactive_at' => $this->inactive_at?->toIso8601String(),
+            'inactive_reason' => $this->inactive_reason,     // manual | no_attendance
             'has_photo' => $this->hasPhoto(),
             // ?v= changes when the photo changes, so phones download it again
             'photo_url' => $this->hasPhoto()

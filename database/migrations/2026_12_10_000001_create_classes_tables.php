@@ -4,19 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * A teacher's classes (MySQL / SQLite):
- *
- *   grades            11, 10, A/L ...               (per teacher, reused)
- *   subjects          Maths, Science ...            (per teacher, reused)
- *   tutor_classes     Grade 11 Maths                (grade + subject)
- *   class_categories  Theory / Revision / Paper     (fee type)
- *   class_schedules   Sat 08:00-10:00, Jan-Dec 2027, Hall A
- *   fee_options       Normal 2000, 50% 1000, With theory 1800
- *   class_sessions    one row per class day (made weekly from the schedule)
- *
- * Every table has tenant_id: one teacher never sees another teacher's rows.
- */
+/** Grades, subjects, classes, categories (Theory ...), time tables, fees, class days */
 return new class extends Migration
 {
     public function up(): void
@@ -35,6 +23,17 @@ return new class extends Migration
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
             $table->string('name', 100);
+            $table->timestamps();
+
+            $table->unique(['tenant_id', 'name']);
+        });
+
+        // The tutor's list of category names (Theory, Revision, Paper class ...)
+        Schema::create('category_types', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
+            $table->string('name', 100);
+            $table->unsignedSmallInteger('sort_order')->default(0);
             $table->timestamps();
 
             $table->unique(['tenant_id', 'name']);
@@ -60,8 +59,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
             $table->foreignId('tutor_class_id')->constrained('tutor_classes')->cascadeOnDelete();
+            $table->foreignId('category_type_id')->nullable()->constrained('category_types')->nullOnDelete();
             $table->string('name', 100);                 // Theory, Revision, Paper ...
-            $table->string('fee_type', 10);              // monthly | weekly
+            $table->string('fee_type', 10);              // monthly | weekly (per class day)
             $table->boolean('is_active')->default(true);
             $table->unsignedTinyInteger('sort_order')->default(0);
             $table->timestamps();
@@ -91,7 +91,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
             $table->foreignId('class_category_id')->constrained('class_categories')->cascadeOnDelete();
-            $table->string('name', 100);                 // Normal, 50% discount, With theory ...
+            $table->string('name', 100);                 // Normal, 50% discount ...
             $table->decimal('amount', 10, 2);
             $table->boolean('is_default')->default(false);
             $table->unsignedTinyInteger('sort_order')->default(0);
@@ -101,23 +101,29 @@ return new class extends Migration
             $table->index(['tenant_id', 'class_category_id']);
         });
 
+        // One row per class day (made from the time table, or an extra day)
         Schema::create('class_sessions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('tenant_id')->constrained('tenants')->restrictOnDelete();
             $table->foreignId('tutor_class_id')->constrained('tutor_classes')->cascadeOnDelete();
             $table->foreignId('class_category_id')->constrained('class_categories')->cascadeOnDelete();
-            $table->foreignId('class_schedule_id')->constrained('class_schedules')->cascadeOnDelete();
+            $table->foreignId('class_schedule_id')->nullable()->constrained('class_schedules')->cascadeOnDelete(); // null = extra day
             $table->date('date');
             $table->time('start_time');
             $table->time('end_time');
             $table->string('hall', 100)->nullable();
-            $table->string('status', 15)->default('scheduled'); // scheduled | cancelled
+            $table->string('status', 15)->default('scheduled');   // scheduled | cancelled | completed
+            $table->boolean('is_extra')->default(false);
+            $table->timestamp('cancelled_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->boolean('auto_cancelled')->default(false);    // closed with no attendance
             $table->string('note', 255)->nullable();
             $table->timestamps();
 
-            // One class day per schedule per date
+            // One class day per time table row per date
             $table->unique(['class_schedule_id', 'date']);
             $table->index(['tenant_id', 'date', 'status']);
+            $table->index(['tenant_id', 'class_category_id', 'date']);
             $table->index(['tutor_class_id', 'date']);
         });
     }
@@ -129,6 +135,7 @@ return new class extends Migration
         Schema::dropIfExists('class_schedules');
         Schema::dropIfExists('class_categories');
         Schema::dropIfExists('tutor_classes');
+        Schema::dropIfExists('category_types');
         Schema::dropIfExists('subjects');
         Schema::dropIfExists('grades');
     }

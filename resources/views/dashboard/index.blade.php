@@ -49,6 +49,11 @@
                 </{{ $href ? 'a' : 'div' }}>
             @endforeach
         </div>
+        @if (($stats['inactive'] ?? 0) > 0)
+            <a href="{{ route('students.index', ['status' => 'inactive']) }}" class="relative mt-4 inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-200 ring-1 ring-amber-300/30 hover:bg-amber-400/25">
+                {{ $stats['inactive'] }} inactive {{ Str::plural('student', $stats['inactive']) }} (no attendance / switched off) &rarr;
+            </a>
+        @endif
     </section>
 
     {{-- Quick actions --}}

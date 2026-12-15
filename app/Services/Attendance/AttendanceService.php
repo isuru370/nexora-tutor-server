@@ -70,9 +70,9 @@ class AttendanceService
             throw new ScanProblem('not_found', 'No student has this card.');
         }
 
-        if (! $student->is_active) {
-            throw new ScanProblem('inactive', $student->initial_name.' is not active.', $student);
-        }
+        // Inactive (60 days away, or switched off): came back, so active again
+        $reactivated = ! $student->is_active;
+        $student->activate();
 
         $enrollments = Enrollment::query()
             ->with('feeOption', 'category')
@@ -132,7 +132,7 @@ class AttendanceService
             ];
         })->values()->all();
 
-        return ['student' => $student, 'classes' => $classes];
+        return ['student' => $student, 'classes' => $classes, 'reactivated' => $reactivated];
     }
 
     /**
@@ -181,6 +181,9 @@ class AttendanceService
         if (! $enrollment) {
             throw ValidationException::withMessages(['student_id' => $student->initial_name.' is not in this class.']);
         }
+
+        // An inactive student came (e.g. marked offline on the phone): active again
+        $student->activate();
 
         // "Already marked": the same student, the same class day
         if ($existing = Attendance::query()->where('student_id', $student->id)->where('class_session_id', $session->id)->first()) {
