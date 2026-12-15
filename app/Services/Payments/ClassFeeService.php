@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
  *
  *   monthly category -> one payment a month, from the month the student
  *                       joined the class to the category's last month
+ *                       (later months can be paid in advance)
  *   per class        -> one payment for each day the student came
  *   free card        -> nothing to pay
  *
@@ -112,15 +113,10 @@ class ClassFeeService
                     $count = $days->filter(fn ($d) => substr((string) $d->date, 0, 7) === $month)->count();
                     $receipt = $paid->get($key);
 
-                    // Students do not pay in advance: later months are not shown
-                    // (only if one was paid before)
-                    if ($month > $current && $receipt === null) {
-                        continue;
-                    }
-
                     $status = match (true) {
                         $row['free_card'] => 'free',
                         $receipt !== null => 'paid',
+                        $month > $current => 'advance',
                         $tenant?->payment_no_attendance && $count === 0 && $month < $current => 'no_attendance',
                         default => 'due',
                     };

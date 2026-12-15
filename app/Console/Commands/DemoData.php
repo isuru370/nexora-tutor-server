@@ -37,7 +37,7 @@ use Illuminate\Support\Str;
  * --fresh empties the database first (only the super admin is put back).
  * Then: "Success Academy" (log in with the number given), 10 classes from
  * April, 50 students in 1-3 classes each, admissions, attendance on every
- * class day up to today, class fees (most paid, some not),
+ * class day up to today, class fees (most paid, some not, a few in advance),
  * cancelled days, completed days, a few cancelled receipts, card
  * replacements and monthly expenses.
  */
@@ -354,7 +354,7 @@ class DemoData extends Command
         $this->newLine();
     }
 
-    /** Class fees: past months mostly paid, this month about half */
+    /** Class fees: past months mostly paid, this month about half, a few in advance */
     private function fees(array $students, User $owner, CarbonImmutable $today): void
     {
         $fees = app(ClassFeeService::class);
@@ -380,12 +380,13 @@ class DemoData extends Command
                         $chance = match (true) {
                             $m['month'] < $current => $careless ? 55 : 95,
                             $m['month'] === $current => $careless ? 20 : 60,
+                            $m['month'] === CarbonImmutable::createFromFormat('Y-m', $current)->addMonth()->format('Y-m') => 8,   // advance
                             default => 0,
                         };
                         if (mt_rand(1, 100) > $chance) {
                             continue;
                         }
-                        // Paid in the first two weeks of that month
+                        // Paid in the first two weeks of that month (advance: today)
                         $monthStart = CarbonImmutable::createFromFormat('Y-m-d H:i', $m['month'].'-01 09:00', $tz);
                         $paidAt = $m['month'] > $current ? $today->setTime(10, 0) : $monthStart->addDays(mt_rand(0, 14))->setTime(mt_rand(8, 19), mt_rand(0, 59));
                         if ($paidAt->gt($today->setTime(23, 0))) {
