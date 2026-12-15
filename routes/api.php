@@ -63,6 +63,7 @@ Route::prefix('v1')->group(function () {
             Route::post('receipts/class-fees', [ClassFeeController::class, 'pay']);
             Route::get('fees', [ClassFeeController::class, 'all']);
             Route::get('dashboard', \App\Http\Controllers\Api\V1\DashboardController::class);
+            Route::get('reports/class', [\App\Http\Controllers\Api\V1\ReportController::class, 'classMonth']);
             Route::get('expenses', [ExpenseController::class, 'index']);
             Route::post('expenses', [ExpenseController::class, 'store']);
             Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->whereNumber('expense');

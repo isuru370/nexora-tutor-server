@@ -168,6 +168,8 @@ class Reports
                 'student_id' => $e->student_id,
                 'card' => $e->student->card_number,
                 'name' => $e->student->initial_name.($joined > $start->toDateString() ? ' (new)' : ''),
+                'student_name' => $e->student->initial_name,
+                'new' => $joined > $start->toDateString(),
                 'marks' => $marks,
                 'came' => $present,
                 'absent' => $in - $present,

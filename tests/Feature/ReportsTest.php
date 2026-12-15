@@ -75,6 +75,30 @@ class ReportsTest extends TestCase
         $this->get('/reports/class?format=xlsx&month=2027-01&category='.$theory['id'])->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
+        // The same sheet for the phone (JSON)
+        Sanctum::actingAs($teacher);
+        $this->getJson('/api/v1/reports/class?month=2027-01&category='.$theory['id'])->assertOk()
+            ->assertJsonPath('data.class_name', 'Acc 2028 AL')
+            ->assertJsonPath('data.month_label', 'January 2027')
+            ->assertJsonPath('data.monthly', true)
+            ->assertJsonCount(3, 'data.days')
+            ->assertJsonPath('data.days.1.label', '9 Jan')
+            ->assertJsonCount(4, 'data.rows')
+            ->assertJsonPath('data.rows.0.name', 'A. Perera')
+            ->assertJsonPath('data.rows.0.new', true)
+            ->assertJsonPath('data.rows.0.status', 'paid')
+            ->assertJsonPath('data.rows.0.marks', [null, true, false])   // joined after 2 Jan
+            ->assertJsonPath('data.rows.1.status', 'unpaid')
+            ->assertJsonPath('data.rows.1.alert', true)                   // came, not paid
+            ->assertJsonPath('data.rows.2.status', 'free')
+            ->assertJsonPath('data.percent', 37.5)
+            ->assertJsonPath('data.counts.paid', 1)
+            ->assertJsonPath('data.alerts', 1)
+            ->assertJsonPath('data.collected', fn ($v) => (float) $v === 2600.0);
+        $this->getJson('/api/v1/reports/class')->assertStatus(422);
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($teacher);
+
         // Monthly income
         $this->get('/reports/income?month=2027-01')->assertOk()
             ->assertSee('Income')->assertSee('Profit')->assertSee('Rs. 2,600.00')->assertSee('Bank transfer')->assertSee('Acc 2028 AL · Theory');
