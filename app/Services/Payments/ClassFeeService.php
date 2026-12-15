@@ -276,7 +276,33 @@ class ClassFeeService
             ? $session->date->format('F').' fee '.($paid ? 'paid' : 'not paid')
             : 'Today\'s fee '.($paid ? 'paid' : 'not paid');
 
-        return ['free' => false, 'paid' => $paid, 'label' => $label, 'amount' => $amount];
+        return [
+            'free' => false, 'paid' => $paid, 'label' => $label, 'amount' => $amount,
+            'month' => $session->date->format('F'),
+            'last_paid' => $this->lastPaid($enrollment->student_id, $enrollment->class_category_id, $monthly),
+        ];
+    }
+
+    /** "December 2026" (monthly) or "12 Dec 2026" (per class day): the latest one paid */
+    public function lastPaid(int $studentId, int $categoryId, bool $monthly): ?string
+    {
+        $q = ReceiptItem::query()
+            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+            ->whereNull('receipts.cancelled_at')
+            ->where('receipt_items.student_id', $studentId)
+            ->where('receipt_items.kind', ReceiptItem::CLASS_FEE);
+
+        if ($monthly) {
+            $key = $q->where('receipt_items.item_key', 'like', 'class_fee:'.$categoryId.':%')->max('receipt_items.item_key');
+
+            return $key ? CarbonImmutable::createFromFormat('!Y-m', substr($key, -7))->format('F Y') : null;
+        }
+
+        $date = $q->join('class_sessions', 'class_sessions.id', '=', 'receipt_items.class_session_id')
+            ->where('class_sessions.class_category_id', $categoryId)
+            ->max('class_sessions.date');
+
+        return $date ? CarbonImmutable::parse(substr((string) $date, 0, 10))->format('j M Y') : null;
     }
 
     /** item_key -> receipt number, valid receipts only */

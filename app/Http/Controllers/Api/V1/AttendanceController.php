@@ -7,6 +7,7 @@ use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Services\Attendance\AttendanceService;
 use Carbon\CarbonImmutable;
+use App\Services\Attendance\ScanProblem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -26,9 +27,21 @@ class AttendanceController extends Controller
     {
         $request->validate(['card' => ['required', 'string', 'max:200']], ['card.required' => 'Scan or type the card.']);
 
-        $result = $this->attendance->scan($request->input('card'));
+        try {
+            $result = $this->attendance->scan($request->input('card'));
+        } catch (ScanProblem $p) {
+            // The app shows a screen for the reason (register / add to class / no class today)
+            return response()->json([
+                'message' => $p->getMessage(),
+                'errors' => $p->errors(),
+                'reason' => $p->reason,
+                'student' => $p->student ? (new StudentResource($p->student->loadMissing('grade')))->resolve($request) : null,
+                'next_class' => $p->next,
+            ], 422);
+        }
 
         return response()->json([
+            'reason' => 'ok',
             'student' => (new StudentResource($result['student']))->resolve($request),
             'classes' => $result['classes'],
         ]);

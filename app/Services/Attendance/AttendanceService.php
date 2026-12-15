@@ -67,11 +67,11 @@ class AttendanceService
         $student = $number ? Student::query()->with('grade')->where('card_number', $number)->first() : null;
 
         if (! $student) {
-            throw ValidationException::withMessages(['card' => 'No student has this card.']);
+            throw new ScanProblem('not_found', 'No student has this card.');
         }
 
         if (! $student->is_active) {
-            throw ValidationException::withMessages(['card' => $student->initial_name.' is not active.']);
+            throw new ScanProblem('inactive', $student->initial_name.' is not active.', $student);
         }
 
         $enrollments = Enrollment::query()
@@ -82,7 +82,7 @@ class AttendanceService
             ->keyBy('class_category_id');
 
         if ($enrollments->isEmpty()) {
-            throw ValidationException::withMessages(['card' => $student->initial_name.' is not in any class yet.']);
+            throw new ScanProblem('not_enrolled', $student->initial_name.' is not in any class yet.', $student);
         }
 
         $today = ClassSession::today();
@@ -94,9 +94,13 @@ class AttendanceService
             ->get();
 
         if ($sessions->where('status', '!=', ClassSession::CANCELLED)->isEmpty()) {
-            throw ValidationException::withMessages(['card' => $sessions->isEmpty()
-                ? $student->initial_name.' has no class today.'
-                : $student->initial_name."'s class today is cancelled."]);
+            $empty = $sessions->isEmpty();
+            throw new ScanProblem(
+                $empty ? 'no_class' : 'cancelled',
+                $empty ? $student->initial_name.' has no class today.' : $student->initial_name."'s class today is cancelled.",
+                $student,
+                $this->nextClass($enrollments->keys()->all(), $today),
+            );
         }
 
         $tenant = $this->tenant();
@@ -121,6 +125,8 @@ class AttendanceService
                 'already_marked' => $marked->has($s->id),
                 'marked_at' => $marked->has($s->id) ? Carbon::parse($marked->get($s->id))->toIso8601String() : null,
                 'month_count' => $this->monthCount($student->id, $s->class_category_id, $now),
+                // Class days held this month so far (today included)
+                'month_days' => $this->monthDays($s->class_category_id, $now),
                 // Class fee of this day / month: paid or not
                 'fee' => app(\App\Services\Payments\ClassFeeService::class)->feeFor($enrollment, $s),
             ];
@@ -213,6 +219,37 @@ class AttendanceService
     }
 
     /** Days present this month in this category */
+    /** Class days of this category this month up to today (not cancelled) */
+    public function monthDays(int $categoryId, CarbonImmutable $now): int
+    {
+        return ClassSession::query()
+            ->where('class_category_id', $categoryId)
+            ->where('status', '!=', ClassSession::CANCELLED)
+            ->whereDate('date', '>=', $now->startOfMonth()->toDateString())
+            ->whereDate('date', '<=', $now->toDateString())
+            ->count();
+    }
+
+    /** The next class day after today of these categories */
+    private function nextClass(array $categoryIds, $today): ?array
+    {
+        $s = ClassSession::query()
+            ->with('tutorClass:id,name', 'category:id,name')
+            ->whereIn('class_category_id', $categoryIds)
+            ->where('status', '!=', ClassSession::CANCELLED)
+            ->whereDate('date', '>', is_string($today) ? $today : $today->toDateString())
+            ->orderBy('date')->orderBy('start_time')
+            ->first();
+
+        return $s ? [
+            'class_name' => $s->tutorClass?->name,
+            'category_name' => $s->category?->name,
+            'date' => $s->date->toDateString(),
+            'start_time' => substr((string) $s->start_time, 0, 5),
+            'end_time' => substr((string) $s->end_time, 0, 5),
+        ] : null;
+    }
+
     public function monthCount(int $studentId, int $categoryId, CarbonImmutable $now): int
     {
         return Attendance::query()

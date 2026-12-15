@@ -177,7 +177,29 @@ class AttendanceTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'classes')
             ->assertJsonPath('classes.0.fee.label', 'January fee not paid')
-            ->assertJsonPath('classes.1.fee.label', "Today's fee not paid");
+            ->assertJsonPath('classes.1.fee.label', "Today's fee not paid")
+            ->assertJsonPath('classes.0.fee.month', 'January')
+            ->assertJsonPath('classes.0.fee.last_paid', null)
+            ->assertJsonPath('classes.0.month_days', 2) // Jan 2 and Jan 9
+            ->assertJsonPath('classes.0.month_count', 0);
+    }
+
+    public function test_scan_reasons_for_the_app_screens(): void
+    {
+        $this->postJson('/api/v1/attendance/scan', ['card' => 'ZZ999'])
+            ->assertStatus(422)->assertJsonPath('reason', 'not_found')->assertJsonPath('student', null);
+
+        $this->postJson('/api/v1/attendance/scan', ['card' => 'ST001'])
+            ->assertStatus(422)->assertJsonPath('reason', 'not_enrolled')->assertJsonPath('student.initial_name', 'K. Perera');
+
+        $this->enroll();
+        $this->at('2027-01-05 09:00'); // Tuesday: the class is on Saturdays
+        $this->postJson('/api/v1/attendance/scan', ['card' => 'ST001'])
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'no_class')
+            ->assertJsonPath('message', 'K. Perera has no class today.')
+            ->assertJsonPath('next_class.date', '2027-01-09')
+            ->assertJsonPath('next_class.start_time', '08:00');
     }
 
     private function enroll(): void
