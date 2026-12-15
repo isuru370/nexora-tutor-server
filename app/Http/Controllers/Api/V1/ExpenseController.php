@@ -19,7 +19,7 @@ class ExpenseController extends Controller
     {
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->input('month')) ? $request->input('month') : now(config('services.nexora.timezone', 'Asia/Colombo'))->format('Y-m');
         $from = \Carbon\Carbon::createFromFormat('Y-m-d', $month.'-01');
-        $list = Expense::query()->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $from->copy()->endOfMonth()->toDateString())
+        $list = Expense::query()->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $from->copy()->endOfMonth()->toDateString())
             ->orderByDesc('date')->orderByDesc('id')->get();
 
         return response()->json([

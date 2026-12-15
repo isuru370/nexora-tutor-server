@@ -62,29 +62,74 @@ class ClassFeeService
      */
     public function status(Student $student, ?CarbonImmutable $now = null): array
     {
+        return $this->statusMany(collect([$student]), $now)[$student->id] ?? [];
+    }
+
+    /**
+     * status() for many students with a few queries (reports, the phone's
+     * offline copy): everything is loaded in chunks of 500 students, not
+     * once per student.
+     *
+     * @param  \Illuminate\Support\Collection<int, Student>  $students
+     * @return array<int, array<int, array<string, mixed>>> student id -> classes
+     */
+    public function statusMany(Collection $students, ?CarbonImmutable $now = null): array
+    {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(self::tz());
+        $out = [];
+        if ($students->isEmpty()) {
+            return $out;
+        }
+        $tenant = Tenant::query()->find($students->first()->tenant_id);
+
+        foreach ($students->chunk(500) as $chunk) {
+            $ids = $chunk->pluck('id')->all();
+
+            $enrollments = Enrollment::query()
+                ->whereIn('student_id', $ids)
+                ->where('enrollments.is_active', true)
+                ->with('tutorClass:id,name', 'category.schedules', 'feeOption')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('student_id');
+
+            $paid = ReceiptItem::query()
+                ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+                ->whereNull('receipts.cancelled_at')
+                ->whereIn('receipt_items.student_id', $ids)
+                ->where('receipt_items.kind', ReceiptItem::CLASS_FEE)
+                ->get(['receipt_items.student_id', 'receipt_items.item_key', 'receipts.receipt_no'])
+                ->groupBy('student_id');
+
+            $tutes = StudentTute::query()->whereIn('student_id', $ids)->get()->groupBy('student_id');
+
+            // Days each student came: student -> category -> [session...]
+            $came = Attendance::query()
+                ->whereIn('attendances.student_id', $ids)
+                ->join('class_sessions', 'class_sessions.id', '=', 'attendances.class_session_id')
+                ->orderBy('class_sessions.date')
+                ->get(['attendances.student_id', 'attendances.class_category_id', 'attendances.class_session_id', 'class_sessions.date', 'class_sessions.start_time'])
+                ->groupBy('student_id');
+
+            foreach ($ids as $id) {
+                $out[$id] = $this->rows(
+                    $enrollments->get($id, collect()),
+                    $paid->get($id, collect())->pluck('receipt_no', 'item_key'),
+                    $tutes->get($id, collect())->map(fn ($t) => $t->class_category_id.'|'.$t->month->format('Y-m'))->flip(),
+                    $came->get($id, collect())->groupBy('class_category_id'),
+                    $tenant,
+                    $now,
+                );
+            }
+        }
+
+        return $out;
+    }
+
+    /** The classes of one student (data already loaded) */
+    private function rows(Collection $enrollments, Collection $paid, Collection $tutes, Collection $came, ?Tenant $tenant, CarbonImmutable $now): array
+    {
         $current = $now->format('Y-m');
-        $tenant = Tenant::query()->find($student->tenant_id);
-
-        $enrollments = Enrollment::query()
-            ->where('student_id', $student->id)
-            ->where('enrollments.is_active', true)
-            ->with('tutorClass:id,name', 'category.schedules', 'feeOption')
-            ->orderBy('id')
-            ->get();
-
-        $paid = $this->paidItems($student);
-        $tutes = StudentTute::query()->where('student_id', $student->id)->get()
-            ->map(fn ($t) => $t->class_category_id.'|'.$t->month->format('Y-m'))->flip();
-
-        // Days the student came: category -> [session...]
-        $came = Attendance::query()
-            ->where('attendances.student_id', $student->id)
-            ->join('class_sessions', 'class_sessions.id', '=', 'attendances.class_session_id')
-            ->orderBy('class_sessions.date')
-            ->get(['attendances.class_category_id', 'attendances.class_session_id', 'class_sessions.date', 'class_sessions.start_time'])
-            ->groupBy('class_category_id');
-
         $out = [];
         foreach ($enrollments as $e) {
             $cat = $e->category;

@@ -62,7 +62,7 @@ class AttendanceController extends Controller
     private function recent(): array
     {
         $tz = config('services.nexora.timezone', 'Asia/Colombo');
-        $sessionIds = ClassSession::query()->whereDate('date', ClassSession::today())->pluck('id');
+        $sessionIds = ClassSession::query()->whereOnDay('date', ClassSession::today())->pluck('id');
 
         return Attendance::query()
             ->whereIn('class_session_id', $sessionIds)

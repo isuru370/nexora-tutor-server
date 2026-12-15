@@ -6,6 +6,8 @@ use App\Services\Sms\SmsService;
 use App\Support\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +26,28 @@ class AppServiceProvider extends ServiceProvider
     {
         // Catch N+1 queries early in development
         Model::preventLazyLoading(! $this->app->isProduction());
+
+        // whereOnDay('date', '>=', '2026-12-01'): like whereDate, but written as a
+        // plain range so the index on the column is used (whereDate wraps the
+        // column in DATE() / strftime() and reads every row). Works for DATE
+        // columns in MySQL and 'Y-m-d 00:00:00' text in SQLite.
+        QueryBuilder::macro('whereOnDay', function (string $column, string $op, mixed $value = null) {
+            /** @var QueryBuilder $this */
+            if (func_num_args() === 2) {
+                [$value, $op] = [$op, '='];
+            }
+            $day = Carbon::parse($value)->toDateString();
+            $next = Carbon::parse($day)->addDay()->toDateString();
+
+            return match ($op) {
+                '=' => $this->where($column, '>=', $day)->where($column, '<', $next),
+                '>=' => $this->where($column, '>=', $day),
+                '>' => $this->where($column, '>=', $next),
+                '<' => $this->where($column, '<', $day),
+                '<=' => $this->where($column, '<', $next),
+                default => throw new \InvalidArgumentException("whereOnDay: $op"),
+            };
+        });
 
         // Each limit has its own counter. ("throttle:10,1" on a route inside
         // "throttle:120,1" shares one counter per user, so normal app use

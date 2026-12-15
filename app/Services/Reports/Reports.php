@@ -52,49 +52,87 @@ class Reports
     public function classMonth(int $categoryId, string $month): array
     {
         $category = ClassCategory::query()->with('tutorClass')->findOrFail($categoryId);
+
+        return $this->classMonthMany(collect([$category]), $month)[$category->id];
+    }
+
+    /**
+     * classMonth() for many class categories with a few queries (the class
+     * summary): days, students, attendance and fees are loaded for all of
+     * them together.
+     *
+     * @return array<int, array<string, mixed>> category id -> sheet
+     */
+    public function classMonthMany(Collection $categories, string $month): array
+    {
         $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
         $end = $start->endOfMonth();
         $last = min($end->toDateString(), self::today()->toDateString());
-        $monthly = $category->fee_type === 'monthly';
-        $tenant = Tenant::query()->find($category->tenant_id);
+        $out = [];
+        if ($categories->isEmpty()) {
+            return $out;
+        }
+        $tenant = Tenant::query()->find($categories->first()->tenant_id);
 
-        // Class days held (not cancelled, not in the future)
-        $days = ClassSession::query()
-            ->where('class_category_id', $category->id)
-            ->where('status', '!=', ClassSession::CANCELLED)
-            ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $last)
-            ->orderBy('date')->orderBy('start_time')
-            ->get()
-            ->filter(fn (ClassSession $s) => self::ended($s))
-            ->values();
+        foreach ($categories->chunk(200) as $chunk) {
+            $ids = $chunk->pluck('id')->all();
 
-        $enrollments = Enrollment::query()
-            ->where('class_category_id', $category->id)
-            ->where('enrollments.is_active', true)
-            ->where('created_at', '<=', $end->utc())
-            ->with('student:id,initial_name,card_number', 'feeOption')
-            ->get()
-            ->filter(fn ($e) => $e->student)
-            ->sortBy(fn ($e) => $e->student->card_number)
-            ->values();
+            // Class days held (not cancelled, not in the future)
+            $allDays = ClassSession::query()
+                ->whereIn('class_category_id', $ids)
+                ->where('status', '!=', ClassSession::CANCELLED)
+                ->whereOnDay('date', '>=', $start->toDateString())->whereOnDay('date', '<=', $last)
+                ->orderBy('date')->orderBy('start_time')
+                ->get()
+                ->filter(fn (ClassSession $s) => self::ended($s))
+                ->groupBy('class_category_id');
+            $dayIds = $allDays->flatten()->pluck('id');
 
-        $came = Attendance::query()
-            ->whereIn('class_session_id', $days->pluck('id'))
-            ->get(['student_id', 'class_session_id'])
-            ->map(fn ($a) => $a->student_id.'|'.$a->class_session_id)
-            ->flip();
+            $allEnrollments = Enrollment::query()
+                ->whereIn('class_category_id', $ids)
+                ->where('enrollments.is_active', true)
+                ->where('created_at', '<=', $end->utc())
+                ->with('student:id,initial_name,card_number', 'feeOption')
+                ->get()
+                ->groupBy('class_category_id');
 
-        // Fee items for this category: month (monthly) or class days (per class)
-        $items = ReceiptItem::query()
-            ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
-            ->whereNull('receipts.cancelled_at')
-            ->where('receipt_items.kind', ReceiptItem::CLASS_FEE)
-            ->where('receipt_items.class_category_id', $category->id)
-            ->when($monthly, fn ($q) => $q->whereDate('receipt_items.fee_month', $start->toDateString()))
-            ->when(! $monthly, fn ($q) => $q->whereIn('receipt_items.class_session_id', $days->pluck('id')))
-            ->get(['receipt_items.student_id', 'receipt_items.amount', 'receipts.paid_at'])
-            ->groupBy('student_id');
+            $came = $dayIds->chunk(1000)->flatMap(fn ($part) => Attendance::query()
+                ->whereIn('class_session_id', $part)
+                ->get(['student_id', 'class_session_id'])
+                ->map(fn ($a) => $a->student_id.'|'.$a->class_session_id))
+                ->flip();
 
+            // Fee items: the month (monthly) or the class days (per class)
+            $allItems = ReceiptItem::query()
+                ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
+                ->whereNull('receipts.cancelled_at')
+                ->where('receipt_items.kind', ReceiptItem::CLASS_FEE)
+                ->whereIn('receipt_items.class_category_id', $ids)
+                ->where(fn ($q) => $q->whereOnDay('receipt_items.fee_month', $start->toDateString())
+                    ->orWhereIn('receipt_items.class_session_id', $dayIds->all() ?: [0]))
+                ->get(['receipt_items.class_category_id', 'receipt_items.fee_month', 'receipt_items.class_session_id', 'receipt_items.student_id', 'receipt_items.amount', 'receipts.paid_at'])
+                ->groupBy('class_category_id');
+
+            foreach ($chunk as $category) {
+                $monthly = $category->fee_type === 'monthly';
+                $days = $allDays->get($category->id, collect())->values();
+                $enrollments = $allEnrollments->get($category->id, collect())
+                    ->filter(fn ($e) => $e->student)
+                    ->sortBy(fn ($e) => $e->student->card_number)
+                    ->values();
+                $items = $allItems->get($category->id, collect())
+                    ->filter(fn ($i) => $monthly ? $i->fee_month !== null : $i->class_session_id !== null)
+                    ->groupBy('student_id');
+
+                $out[$category->id] = $this->sheet($category, $month, $start, $monthly, $tenant, $days, $enrollments, $came, $items);
+            }
+        }
+
+        return $out;
+    }
+
+    private function sheet(ClassCategory $category, string $month, CarbonImmutable $start, bool $monthly, ?Tenant $tenant, Collection $days, Collection $enrollments, Collection $came, Collection $items): array
+    {
         $rows = [];
         foreach ($enrollments as $e) {
             $joined = CarbonImmutable::parse($e->created_at)->setTimezone(self::tz())->toDateString();
@@ -159,6 +197,7 @@ class Reports
             'counts' => $rows->countBy('status'),
             'alerts' => $rows->where('alert', true)->count(),
             'collected' => (float) $rows->sum('paid'),
+            'enrollments' => $enrollments,
         ];
     }
 
@@ -183,7 +222,7 @@ class Reports
     {
         $receipts = $this->receipts($from, $to);
         $byDay = $receipts->groupBy(fn ($r) => $r->paid_at->setTimezone(self::tz())->toDateString());
-        $spent = Expense::query()->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())
+        $spent = Expense::query()->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $to->toDateString())
             ->selectRaw('date, sum(amount) as total')->groupBy('date')->get()
             ->mapWithKeys(fn ($e) => [substr((string) $e->getRawOriginal('date'), 0, 10) => (float) $e->total]);
 
@@ -239,7 +278,7 @@ class Reports
             ->map(fn ($list, $m) => ['name' => ClassFeeService::METHODS[$m] ?? $m, 'receipts' => $list->count(), 'total' => (float) $list->sum('total')])
             ->sortByDesc('total')->values();
 
-        $expenses = Expense::query()->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $to->toDateString())->get()
+        $expenses = Expense::query()->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $to->toDateString())->get()
             ->groupBy('category')->map(fn ($list, $name) => ['name' => $name, 'count' => $list->count(), 'total' => (float) $list->sum('amount')])
             ->sortByDesc('total')->values();
 
@@ -256,7 +295,7 @@ class Reports
 
         $days = ClassSession::query()
             ->with('tutorClass:id,name', 'category:id,name')
-            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $last)
+            ->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $last)
             ->when($classId, fn ($q) => $q->where('tutor_class_id', $classId))
             ->orderBy('date')->orderBy('start_time')
             ->get()
@@ -315,8 +354,9 @@ class Reports
             ->get();
 
         $rows = [];
+        $all = $fees->statusMany($students);
         foreach ($students as $student) {
-            foreach ($fees->status($student) as $c) {
+            foreach ($all[$student->id] ?? [] as $c) {
                 if ($c['free_card'] || $c['due'] === 0 || ($classId && $c['class_id'] !== $classId)) {
                     continue;
                 }
@@ -352,14 +392,16 @@ class Reports
         $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
         $end = $start->endOfMonth();
 
-        $rows = ClassCategory::query()->with('tutorClass:id,name')->get()
-            ->sortBy(fn ($c) => ($c->tutorClass->name ?? '').' '.$c->name)
-            ->map(function (ClassCategory $cat) use ($month, $start, $end) {
-                $data = $this->classMonth($cat->id, $month);
+        $categories = ClassCategory::query()->with('tutorClass:id,name')->get()
+            ->sortBy(fn ($c) => ($c->tutorClass->name ?? '').' '.$c->name)->values();
+        $sheets = $this->classMonthMany($categories, $month);
+
+        $rows = $categories
+            ->map(function (ClassCategory $cat) use ($sheets) {
+                $data = $sheets[$cat->id];
                 $rows = $data['rows'];
 
-                $enrollments = Enrollment::query()->where('class_category_id', $cat->id)->where('enrollments.is_active', true)
-                    ->where('created_at', '<=', $end->utc())->with('feeOption')->get();
+                $enrollments = $data['enrollments'];
                 $payers = $enrollments->where('free_card', false);
 
                 // Expected: monthly = every paying student's fee (not "no attendance");

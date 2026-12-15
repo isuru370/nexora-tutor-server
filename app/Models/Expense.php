@@ -49,8 +49,8 @@ class Expense extends Model
             ->sum('total');
 
         $spent = (float) self::query()
-            ->whereDate('date', '>=', $month->toDateString())
-            ->whereDate('date', '<', $next->toDateString())
+            ->whereOnDay('date', '>=', $month->toDateString())
+            ->whereOnDay('date', '<', $next->toDateString())
             ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->sum('amount');
 

@@ -30,7 +30,7 @@ class CloseClassDays
                 ->withoutGlobalScope('tenant')
                 ->where('tenant_id', $tenant->id)
                 ->where('status', ClassSession::SCHEDULED)
-                ->whereDate('date', '<=', $now->toDateString())
+                ->whereOnDay('date', '<=', $now->toDateString())
                 ->orderBy('id')
                 ->chunkById(200, function ($sessions) use ($tenant, $now, $tz, &$done) {
                     foreach ($sessions as $session) {

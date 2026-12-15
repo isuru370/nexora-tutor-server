@@ -109,7 +109,7 @@ class ExpenseController extends Controller
         $from = \Carbon\Carbon::createFromFormat('Y-m-d', $month.'-01');
 
         return Expense::query()
-            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<=', $from->copy()->endOfMonth()->toDateString())
+            ->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $from->copy()->endOfMonth()->toDateString())
             ->when($category !== '', fn ($q) => $q->where('category', $category))
             ->orderByDesc('date')->orderByDesc('id');
     }

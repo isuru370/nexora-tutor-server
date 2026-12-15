@@ -82,7 +82,7 @@ class ScheduleService
         return DB::transaction(function () use ($schedule, $data, $start, $end, $day, $old) {
             $future = ClassSession::query()
                 ->where('class_schedule_id', $schedule->id)
-                ->whereDate('date', '>=', $data['from'])
+                ->whereOnDay('date', '>=', $data['from'])
                 ->get();
 
             $marked = Attendance::query()
@@ -211,7 +211,7 @@ class ScheduleService
 
         // The weekly row: one per day
         if ($model->class_schedule_id && $data['date'] !== $model->date->toDateString()
-            && ClassSession::query()->where('class_schedule_id', $model->class_schedule_id)->whereDate('date', $data['date'])->exists()) {
+            && ClassSession::query()->where('class_schedule_id', $model->class_schedule_id)->whereOnDay('date', $data['date'])->exists()) {
             throw ValidationException::withMessages(['date' => 'This class already has a day on that date.']);
         }
 

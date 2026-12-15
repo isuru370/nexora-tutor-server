@@ -292,8 +292,8 @@ class DemoData extends Command
         $enrollments = Enrollment::query()->get()->groupBy('class_category_id');
 
         $sessions = ClassSession::query()
-            ->whereDate('date', '>=', $start->toDateString())
-            ->whereDate('date', '<=', $today->toDateString())
+            ->whereOnDay('date', '>=', $start->toDateString())
+            ->whereOnDay('date', '<=', $today->toDateString())
             ->orderBy('date')->orderBy('start_time')
             ->get();
 

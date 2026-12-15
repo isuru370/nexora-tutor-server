@@ -88,7 +88,7 @@ class AttendanceService
         $today = ClassSession::today();
         $sessions = ClassSession::query()
             ->with('tutorClass:id,name', 'category:id,name')
-            ->whereDate('date', $today)
+            ->whereOnDay('date', $today)
             ->whereIn('class_category_id', $enrollments->keys())
             ->orderBy('start_time')
             ->get();
@@ -157,7 +157,7 @@ class AttendanceService
             ? ClassSession::query()->find($sessionId)
             : ClassSession::query()
                 ->where('class_category_id', $categoryId)
-                ->whereDate('date', $date ?? ClassSession::today())
+                ->whereOnDay('date', $date ?? ClassSession::today())
                 ->orderByRaw("CASE WHEN status = 'scheduled' THEN 0 ELSE 1 END")
                 ->orderBy('start_time')
                 ->first();
@@ -225,8 +225,8 @@ class AttendanceService
         return ClassSession::query()
             ->where('class_category_id', $categoryId)
             ->where('status', '!=', ClassSession::CANCELLED)
-            ->whereDate('date', '>=', $now->startOfMonth()->toDateString())
-            ->whereDate('date', '<=', $now->toDateString())
+            ->whereOnDay('date', '>=', $now->startOfMonth()->toDateString())
+            ->whereOnDay('date', '<=', $now->toDateString())
             ->count();
     }
 
@@ -237,7 +237,7 @@ class AttendanceService
             ->with('tutorClass:id,name', 'category:id,name')
             ->whereIn('class_category_id', $categoryIds)
             ->where('status', '!=', ClassSession::CANCELLED)
-            ->whereDate('date', '>', is_string($today) ? $today : $today->toDateString())
+            ->whereOnDay('date', '>', is_string($today) ? $today : $today->toDateString())
             ->orderBy('date')->orderBy('start_time')
             ->first();
 

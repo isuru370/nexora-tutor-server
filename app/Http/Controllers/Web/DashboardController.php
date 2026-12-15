@@ -20,7 +20,7 @@ class DashboardController extends Controller
 
         $sessions = ClassSession::query()
             ->with(['tutorClass:id,name', 'category:id,name'])
-            ->whereDate('date', $today)
+            ->whereOnDay('date', $today)
             ->orderBy('start_time')
             ->get();
 
@@ -70,7 +70,7 @@ class DashboardController extends Controller
         $income = fn (\Carbon\CarbonImmutable $from, \Carbon\CarbonImmutable $to) => (float) \App\Models\Receipt::query()
             ->whereNull('cancelled_at')->where('paid_at', '>=', $from->utc())->where('paid_at', '<', $to->utc())->sum('total');
         $spent = fn (\Carbon\CarbonImmutable $from, \Carbon\CarbonImmutable $to) => (float) \App\Models\Expense::query()
-            ->whereDate('date', '>=', $from->toDateString())->whereDate('date', '<', $to->toDateString())->sum('amount');
+            ->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<', $to->toDateString())->sum('amount');
 
         $month = $now->startOfMonth();
         $months = [];
@@ -116,7 +116,7 @@ class DashboardController extends Controller
             ->join('enrollments', 'enrollments.id', '=', 'attendances.enrollment_id')
             ->where('class_categories.fee_type', 'monthly')
             ->where('enrollments.free_card', false)
-            ->whereDate('class_sessions.date', '>=', $now->startOfMonth()->toDateString())
+            ->whereOnDay('class_sessions.date', '>=', $now->startOfMonth()->toDateString())
             ->select('attendances.student_id', 'attendances.class_category_id')
             ->distinct()
             ->get();
@@ -124,7 +124,7 @@ class DashboardController extends Controller
             ->join('receipts', 'receipts.id', '=', 'receipt_items.receipt_id')
             ->whereNull('receipts.cancelled_at')
             ->where('receipt_items.kind', \App\Models\ReceiptItem::CLASS_FEE)
-            ->whereDate('receipt_items.fee_month', $now->startOfMonth()->toDateString())
+            ->whereOnDay('receipt_items.fee_month', $now->startOfMonth()->toDateString())
             ->get(['receipt_items.student_id', 'receipt_items.class_category_id'])
             ->map(fn ($r) => $r->student_id.'|'.$r->class_category_id)->flip();
         $notPaid = $came->reject(fn ($r) => $paid->has($r->student_id.'|'.$r->class_category_id));

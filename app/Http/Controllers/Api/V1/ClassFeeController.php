@@ -36,7 +36,7 @@ class ClassFeeController extends Controller
             ->whereHas('enrollments', fn ($q) => $q->where('is_active', true))->get();
 
         return response()->json([
-            'data' => $students->mapWithKeys(fn (Student $s) => [$s->id => $this->fees->status($s)]),
+            'data' => (object) $this->fees->statusMany($students),
             'methods' => ClassFeeService::METHODS,
         ]);
     }
