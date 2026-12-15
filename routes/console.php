@@ -10,7 +10,7 @@ Schedule::call(fn () => Illuminate\Support\Facades\Cache::put('nexora:scheduler'
     ->everyMinute()->name('nexora-heartbeat');
 
 // Clean up old login codes every day
-Schedule::command('model:prune', ['--model' => [App\Models\OtpCode::class]])->daily();
+Schedule::command('model:prune', ['--model' => [App\Models\OtpCode::class]])->dailyAt('03:00')->timezone(config('services.nexora.timezone'));
 
 // Class days close by themselves 2 hours after the class:
 // attendance -> completed, none -> cancelled. (Hosting: cron "* * * * * php artisan schedule:run")
@@ -25,7 +25,7 @@ Artisan::command('students:inactive', function () {
     $done = app(App\Services\Students\InactiveStudents::class)->run();
     $this->info('Made inactive: '.array_sum($done).' students ('.count($done).' tutors)');
 })->purpose('Students with no attendance for 60 days become inactive');
-Schedule::command('students:inactive')->dailyAt('02:30')->withoutOverlapping();
+Schedule::command('students:inactive')->dailyAt('02:30')->timezone(config('services.nexora.timezone'))->withoutOverlapping();
 
 // Database backup to Google Drive every night (old ones removed after BACKUP_KEEP_DAYS)
 Artisan::command('nexora:backup', function () {
@@ -40,7 +40,8 @@ Artisan::command('nexora:backup', function () {
 
     return 0;
 })->purpose('Back up the database to Google Drive');
-Schedule::command('nexora:backup')->dailyAt('02:15')->withoutOverlapping(60)
+// Times are Sri Lanka time (the app itself keeps UTC)
+Schedule::command('nexora:backup')->dailyAt('02:15')->timezone(config('services.nexora.timezone'))->withoutOverlapping(60)
     ->when(fn () => App\Services\Backup\GoogleDrive::configured());
 
 // Make a NexoraIT staff member a super admin (they log in once first):

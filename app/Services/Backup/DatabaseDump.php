@@ -28,7 +28,8 @@ class DatabaseDump
         File::ensureDirectoryExists($this->dir());
         $this->removeOldLocal();
 
-        $file = 'nexora-tutor-'.now()->format('Y-m-d_H-i');
+        // Sri Lanka time in the name
+        $file = 'nexora-tutor-'.now(config('services.nexora.timezone', 'Asia/Colombo'))->format('Y-m-d_H-i');
         $sql = $this->dir()."/{$file}.sql";
         $zip = $this->dir()."/{$file}.zip";
 
