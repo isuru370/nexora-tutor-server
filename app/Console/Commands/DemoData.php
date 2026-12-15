@@ -82,6 +82,12 @@ class DemoData extends Command
 
     public function handle(): int
     {
+        if (app()->isProduction()) {
+            $this->error('Demo data is for testing only. It is not allowed on the live server (APP_ENV=production).');
+
+            return 1;
+        }
+
         $mobile = Phone::normalize($this->argument('mobile'));
         if (! $mobile) {
             $this->error('Give a Sri Lankan mobile number, e.g. 0771234567.');

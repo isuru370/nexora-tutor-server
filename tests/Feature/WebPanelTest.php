@@ -132,4 +132,20 @@ class WebPanelTest extends TestCase
     {
         $this->get('/classes')->assertRedirect('/login');
     }
+
+    public function test_safe_headers_and_our_own_error_pages(): void
+    {
+        $this->get('/login')->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->get('/no-such-page')->assertNotFound()->assertSee('Page not found')->assertSee('Nexora Tutor');
+    }
+
+    public function test_demo_data_is_blocked_on_the_live_server(): void
+    {
+        $this->app['env'] = 'production';
+        $this->artisan('nexora:demo', ['mobile' => '0711111111'])->assertFailed();
+        $this->app['env'] = 'testing';
+    }
 }

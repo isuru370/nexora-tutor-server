@@ -8,9 +8,12 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,6 +28,19 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if ($proxies = config('services.nexora.trusted_proxies')) {
+            TrustProxies::at($proxies === '*' ? '*' : explode(',', $proxies));
+        }
+
+        if ($this->app->isProduction()) {
+            // No migrate:fresh / db:wipe on the live database
+            DB::prohibitDestructiveCommands();
+            // Links and redirects use https when the site is https
+            if (str_starts_with((string) config('app.url'), 'https://')) {
+                URL::forceScheme('https');
+            }
+        }
+
         // One look for every list's page numbers
         Paginator::defaultView('vendor.pagination.nexora');
         Paginator::defaultSimpleView('vendor.pagination.nexora');

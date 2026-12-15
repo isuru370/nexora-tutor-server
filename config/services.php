@@ -36,6 +36,8 @@ return [
     'nexora' => [
         'super_admins' => array_filter(array_map('trim', explode(',', (string) env('NEXORA_SUPER_ADMINS', '0768971213')))),
         'admin_email' => env('NEXORA_ADMIN_EMAIL'),
+        // Behind Cloudflare / a load balancer: TRUSTED_PROXIES=* (or the proxy IPs)
+        'trusted_proxies' => env('TRUSTED_PROXIES'),
         // Shown to tutors: "call Nexora" (e.g. when ID cards run low)
         'contact_phone' => env('NEXORA_CONTACT_PHONE', '0768971213'),
         // "Today" for class days (past days cannot be changed)

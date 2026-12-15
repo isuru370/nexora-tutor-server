@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'super.admin' => \App\Http\Middleware\EnsureSuperAdmin::class,
         ]);
 
+        // Safe browser headers on every response
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // Logged-in teacher opening /login goes to the classes page
         $middleware->redirectUsersTo('/classes');
 
