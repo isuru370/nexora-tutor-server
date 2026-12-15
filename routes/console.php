@@ -27,6 +27,22 @@ Artisan::command('students:inactive', function () {
 })->purpose('Students with no attendance for 60 days become inactive');
 Schedule::command('students:inactive')->dailyAt('02:30')->withoutOverlapping();
 
+// Database backup to Google Drive every night (old ones removed after BACKUP_KEEP_DAYS)
+Artisan::command('nexora:backup', function () {
+    $log = app(App\Services\Backup\RunBackup::class)->run();
+    if ($log->status !== 'success') {
+        $this->error('Backup failed: '.$log->message);
+
+        return 1;
+    }
+    $this->info("Backup uploaded to Google Drive: {$log->file_name} (".round($log->size / 1048576, 1).' MB)'
+        .($log->removed ? ", removed {$log->removed} old" : ''));
+
+    return 0;
+})->purpose('Back up the database to Google Drive');
+Schedule::command('nexora:backup')->dailyAt('02:15')->withoutOverlapping(60)
+    ->when(fn () => App\Services\Backup\GoogleDrive::configured());
+
 // Make a NexoraIT staff member a super admin (they log in once first):
 //   php artisan nexora:super-admin 0771234567
 Artisan::command('nexora:super-admin {mobile} {--remove}', function (string $mobile) {

@@ -171,11 +171,43 @@ class Deploy extends Command
 
         $this->result(in_array(config('queue.default'), ['sync', 'database'], true) ? 'ok' : 'warn', 'Queue: '.config('queue.default'));
 
+        $this->checkBackup($prod);
+
         // The schedule writes a heartbeat every minute (routes/console.php)
         $beat = Cache::get('nexora:scheduler');
         $fresh = $beat && now()->timestamp - (int) $beat < 300;
         $this->result($fresh ? 'ok' : 'warn', 'Cron (scheduler)', $fresh ? 'ran '.now()->diffForHumans(now()->setTimestamp((int) $beat), true).' ago'
             : 'not running: add  * * * * * cd '.base_path().' && php artisan schedule:run  (class days close, inactive students)');
+    }
+
+    private function checkBackup(bool $prod): void
+    {
+        if (! \App\Services\Backup\GoogleDrive::configured()) {
+            $this->result('warn', 'Backup to Google Drive', 'not set: GOOGLE_DRIVE_CLIENT_ID, _CLIENT_SECRET, _REFRESH_TOKEN, _FOLDER_ID');
+
+            return;
+        }
+
+        $dump = config('services.backup.mysqldump') ?: 'mysqldump';
+        $has = \Illuminate\Support\Facades\Process::run([$dump, '--version'])->successful();
+        if (! $has) {
+            $this->result($prod ? 'fail' : 'warn', 'Backup to Google Drive', "{$dump} not found (install the MySQL client)");
+
+            return;
+        }
+
+        $last = \App\Models\BackupLog::query()->latest('id')->first();
+        $ok = \App\Models\BackupLog::query()->where('status', 'success')->latest('id')->first();
+
+        if (! $last) {
+            $this->result('warn', 'Backup to Google Drive', 'none yet: run  php artisan nexora:backup');
+        } elseif ($last->status === 'failed') {
+            $this->result('fail', 'Backup to Google Drive', 'last one failed: '.mb_substr((string) $last->message, 0, 150));
+        } elseif ($ok && $ok->created_at->gt(now()->subHours(26))) {
+            $this->result('ok', 'Backup to Google Drive', $ok->file_name.' · '.round($ok->size / 1048576, 1).' MB · '.$ok->created_at->diffForHumans());
+        } else {
+            $this->result('warn', 'Backup to Google Drive', 'last good backup '.($ok ? $ok->created_at->diffForHumans() : 'never').' (it runs at 02:15)');
+        }
     }
 
     // ------------------------------------------------------------------ deploy

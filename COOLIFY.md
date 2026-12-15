@@ -72,10 +72,30 @@ with 0768971213, and in the same terminal:
 php artisan nexora:super-admin 0768971213
 ```
 
-## 4. Backups
+## 4. Backups (Google Drive, every night at 02:15)
 
-MySQL resource → **Backups**: add a daily scheduled backup, and an S3
-storage so a copy is kept off the server.
+The scheduler runs `php artisan nexora:backup`: mysqldump → zip → your
+Google Drive folder. Backups older than `BACKUP_KEEP_DAYS` (30) are removed
+from Drive. If it fails, the admin email gets a message and
+`nexora_tutor:deploy --check` shows ✘.
+
+Coolify → Environment Variables (the same Google client as the old Nexora;
+only the folder is new):
+
+| Name | Value |
+|---|---|
+| `GOOGLE_DRIVE_CLIENT_ID` | from the old Nexora |
+| `GOOGLE_DRIVE_CLIENT_SECRET` | from the old Nexora |
+| `GOOGLE_DRIVE_REFRESH_TOKEN` | from the old Nexora |
+| `GOOGLE_DRIVE_FOLDER_ID` | a new Drive folder "Nexora Tutor Backups": the id at the end of its link |
+
+Redeploy, then try it once in the app Terminal:
+
+```
+php artisan nexora:backup
+```
+
+Every backup is a row in the `backup_logs` table.
 
 ## 5. Updating
 

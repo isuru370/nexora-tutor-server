@@ -33,6 +33,20 @@ return [
     |
     */
 
+    // Database backups (php artisan nexora:backup, every night at 02:15)
+    'google_drive' => [
+        'client_id' => env('GOOGLE_DRIVE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+        'refresh_token' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+        'folder_id' => env('GOOGLE_DRIVE_FOLDER_ID'),
+    ],
+
+    'backup' => [
+        'keep_days' => (int) env('BACKUP_KEEP_DAYS', 30),
+        'mysqldump' => env('MYSQLDUMP_PATH'),     // empty: mysqldump on the PATH
+        'connection' => env('BACKUP_CONNECTION'), // empty: the default connection
+    ],
+
     'nexora' => [
         'super_admins' => array_filter(array_map('trim', explode(',', (string) env('NEXORA_SUPER_ADMINS', '0768971213')))),
         'admin_email' => env('NEXORA_ADMIN_EMAIL'),
