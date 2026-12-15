@@ -168,4 +168,15 @@ class OtpLoginTest extends TestCase
         $this->requestCode();
         $this->verify($this->sms->lastCode())->assertForbidden();
     }
+
+    public function test_the_store_review_number_logs_in_with_the_fixed_code_and_no_sms(): void
+    {
+        config(['services.otp.test_numbers' => ['0700000001'], 'services.otp.test_code' => '246810']);
+
+        $this->postJson('/api/v1/auth/otp/request', ['mobile' => '070 000 0001'])->assertOk();
+        $this->assertCount(0, $this->sms->sent);
+
+        $this->postJson('/api/v1/auth/otp/verify', ['mobile' => '0700000001', 'code' => '246810', 'device_name' => 'review'])
+            ->assertOk()->assertJsonStructure(['token']);
+    }
 }

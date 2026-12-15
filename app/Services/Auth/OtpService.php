@@ -145,7 +145,9 @@ class OtpService
     {
         $config = config('services.otp');
 
-        return filled($config['test_code'])
-            && in_array($mobile, (array) $config['test_numbers'], true);
+        // .env may say 0700000001 or 94700000001
+        $numbers = array_map(fn ($n) => \App\Support\Phone::normalize(trim((string) $n)), (array) $config['test_numbers']);
+
+        return filled($config['test_code']) && in_array($mobile, $numbers, true);
     }
 }
