@@ -153,6 +153,8 @@ class ProfileService
                 'town' => $tenant->town,
                 'status' => $tenant->status,
                 'status_note' => $tenant->status_note,
+                // "Delete my account" was asked (Nexora deletes within 30 days)
+                'deletion_requested_at' => $tenant->deletion_requested_at?->toIso8601String(),
                 'plan' => $tenant->plan,
                 'sms_balance' => $tenant->sms_balance,
                 'logo_url' => $logo ? $logoUrl.'?v='.$logo->version() : null,

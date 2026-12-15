@@ -162,4 +162,33 @@
             <span class="text-brand-700">&rarr;</span>
         </a>
     @endif
+
+    {{-- Delete my account (Google Play rule) --}}
+    @if ($user->isOwner() && ! $firstTime)
+        <section class="mt-6 panel p-5 ring-red-100 sm:p-6" x-data="{ open: {{ $errors->has('confirm') ? 'true' : 'false' }} }">
+            <h2 class="font-semibold text-red-700">Delete my account</h2>
+            @if ($tenant->deletion_requested_at)
+                <p class="mt-1 text-sm text-navy-700">You asked to delete your account on {{ $tenant->deletion_requested_at->timezone(config('services.nexora.timezone', 'Asia/Colombo'))->format('j M Y') }}.
+                    Nexora deletes it and all its data within {{ \App\Services\Account\AccountDeletion::DAYS }} days.</p>
+                <form method="POST" action="{{ route('profile.delete.cancel') }}" class="mt-3">
+                    @csrf
+                    <button class="btn-light">Cancel the request</button>
+                </form>
+            @else
+                <p class="mt-1 text-sm text-navy-500">Deletes your profile, classes, students, photos, attendance, fees and receipts for good.
+                    <a href="{{ route('delete-account') }}" class="text-brand-700 underline" target="_blank">More</a></p>
+                <button type="button" x-show="!open" @click="open = true" class="mt-3 rounded-xl px-4 py-2 text-sm font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50">Delete my account…</button>
+                <form x-show="open" x-cloak method="POST" action="{{ route('profile.delete') }}" class="mt-3 space-y-3">
+                    @csrf
+                    <input name="reason" maxlength="255" placeholder="Why? (optional)" class="field w-full font-normal">
+                    <input name="confirm" required placeholder="Type DELETE" autocomplete="off" class="field w-full">
+                    @error('confirm') <p class="text-sm text-red-600">{{ $message }}</p> @enderror
+                    <div class="flex gap-2">
+                        <button class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Delete my account</button>
+                        <button type="button" @click="open = false" class="btn-light">Keep it</button>
+                    </div>
+                </form>
+            @endif
+        </section>
+    @endif
 </x-layouts.app>

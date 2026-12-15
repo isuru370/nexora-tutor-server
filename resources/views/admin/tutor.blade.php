@@ -101,6 +101,24 @@
         </section>
     @endif
 
+    {{-- Delete the tutor and all their data --}}
+    <section @class(['mt-4 rounded-2xl p-5 ring-1', 'bg-red-50 ring-red-200' => $tenant->deletion_requested_at, 'bg-white ring-navy-100' => ! $tenant->deletion_requested_at])>
+        <h2 class="font-semibold text-red-700">Delete account</h2>
+        @if ($tenant->deletion_requested_at)
+            <p class="mt-1 text-sm">The tutor asked to delete the account on <b>{{ $tenant->deletion_requested_at->format('j M Y') }}</b>
+                (delete within {{ \App\Services\Account\AccountDeletion::DAYS }} days).@if ($tenant->deletion_reason) Reason: {{ $tenant->deletion_reason }}@endif</p>
+        @else
+            <p class="mt-1 text-sm text-navy-500">Only when the tutor asks. Everything is deleted for good.</p>
+        @endif
+        <form method="POST" action="{{ route('admin.tutors.purge', $tenant->id) }}" class="mt-3 flex flex-wrap gap-2"
+              onsubmit="return confirm('Delete this tutor and ALL their data for good?')">
+            @csrf
+            <input name="confirm" required placeholder="Type the tutor's mobile" class="rounded-xl px-3 py-2 text-sm ring-1 ring-red-200">
+            <button class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Delete tutor and all data</button>
+        </form>
+        @error('confirm') <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
+    </section>
+
     {{-- Warning / message to the tutor --}}
     <section class="mt-4 rounded-2xl bg-white p-5 ring-1 ring-navy-100">
         <h2 class="font-semibold">Send a warning or message</h2>

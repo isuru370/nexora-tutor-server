@@ -56,6 +56,9 @@
                                 };
                             @endphp
                             <span class="whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold {{ $class }}">{{ $label }}</span>
+                            @if ($t->deletion_requested_at)
+                                <span class="ml-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">Delete requested</span>
+                            @endif
                             @if ($t->sms_sender_status === 'requested')
                                 <a href="{{ route('admin.payments.index') }}" class="ml-1 whitespace-nowrap rounded-full bg-amber-400 px-2.5 py-1 text-xs font-semibold text-navy-900" title="SMS sender ID receipt to check">Receipt to check</a>
                             @elseif ($t->sms_sender_status === 'approved')

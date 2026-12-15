@@ -47,6 +47,7 @@ class Tenant extends Model
     {
         return [
             'settings' => 'array',
+            'deletion_requested_at' => 'datetime',
             'is_active' => 'boolean',
             'sms_balance' => 'integer',
             'last_card_number' => 'integer',

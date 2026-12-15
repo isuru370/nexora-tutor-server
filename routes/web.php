@@ -34,6 +34,10 @@ Route::get('/', fn () => redirect()->route(match (true) {
     default => 'dashboard',
 }));
 
+// Public pages (Google Play): privacy policy, how to delete an account
+Route::get('privacy', [\App\Http\Controllers\AccountController::class, 'privacy'])->name('privacy');
+Route::get('delete-account', [\App\Http\Controllers\AccountController::class, 'deletePage'])->name('delete-account');
+
 // The phone app opens a web report (link made by POST /api/v1/web-link)
 Route::get('app/open', [\App\Http\Controllers\AppLinkController::class, 'open'])->middleware(['signed:relative', 'throttle:30,1'])->name('app.open');
 
@@ -56,6 +60,8 @@ Route::middleware(['auth', 'tenant'])->group(function () {
     Route::get('profile/logo', [ProfileController::class, 'logo'])->name('profile.logo');
     Route::post('profile/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:send-code')->name('profile.email.send');
     Route::post('profile/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:check-code')->name('profile.email.verify');
+    Route::post('profile/delete-account', [\App\Http\Controllers\AccountController::class, 'webRequest'])->middleware('throttle:send-code')->name('profile.delete');
+    Route::post('profile/delete-account/cancel', [\App\Http\Controllers\AccountController::class, 'webCancel'])->name('profile.delete.cancel');
     Route::get('waiting', [ProfileController::class, 'waiting'])->name('waiting');
     Route::post('notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice')->name('notices.read');
 
@@ -161,6 +167,7 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
     Route::post('tutors/{tenant}/cards/download', [TutorCardController::class, 'download'])->name('tutors.cards.download');
 
     Route::post('tutors/{tenant}/status', [TutorController::class, 'status'])->name('tutors.status');
+    Route::post('tutors/{tenant}/purge', [\App\Http\Controllers\AccountController::class, 'purge'])->name('tutors.purge');
     Route::post('tutors/{tenant}/sender', [TutorController::class, 'sender'])->name('tutors.sender');
     Route::post('tutors/{tenant}/notices', [TutorController::class, 'notice'])->name('tutors.notices');
     Route::get('tutors/{tenant}/logo', [TutorController::class, 'logo'])->name('tutors.logo');

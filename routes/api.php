@@ -44,6 +44,9 @@ Route::prefix('v1')->group(function () {
         Route::delete('me/logo', [ProfileController::class, 'deleteLogo']);
         Route::post('me/email/send-code', [ProfileController::class, 'sendEmailCode'])->middleware('throttle:send-code');
         Route::post('me/email/verify', [ProfileController::class, 'verifyEmail'])->middleware('throttle:check-code');
+        // Delete my account (Google Play rule)
+        Route::post('me/delete-account', [\App\Http\Controllers\AccountController::class, 'apiRequest'])->middleware('throttle:send-code');
+        Route::post('me/delete-account/cancel', [\App\Http\Controllers\AccountController::class, 'apiCancel']);
         Route::post('me/notices/{notice}/read', [ProfileController::class, 'readNotice'])->whereNumber('notice');
 
         // Approved tutors only (403 with "stage" otherwise)
