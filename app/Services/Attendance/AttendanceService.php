@@ -75,7 +75,7 @@ class AttendanceService
         }
 
         $enrollments = Enrollment::query()
-            ->with('feeOption')
+            ->with('feeOption', 'category')
             ->where('student_id', $student->id)
             ->where('is_active', true)
             ->get()

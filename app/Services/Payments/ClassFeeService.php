@@ -262,6 +262,7 @@ class ClassFeeService
      */
     public function feeFor(Enrollment $enrollment, ClassSession $session): array
     {
+        $enrollment->loadMissing('feeOption', 'category');
         $amount = $enrollment->free_card ? 0.0 : (float) ($enrollment->feeOption?->amount ?? 0);
         if ($enrollment->free_card) {
             return ['free' => true, 'paid' => true, 'label' => 'Free card', 'amount' => 0.0];

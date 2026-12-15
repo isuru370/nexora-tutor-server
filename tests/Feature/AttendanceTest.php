@@ -155,6 +155,31 @@ class AttendanceTest extends TestCase
         $this->postJson('/api/v1/attendance/scan', ['card' => 'XX999'])->assertStatus(422);
     }
 
+    public function test_scan_student_in_two_classes_shows_fee_of_each(): void
+    {
+        $this->enroll();
+        // A second class on the same Saturday (same as Grade 9 Theory + Paper)
+        $paper = $this->postJson('/api/v1/classes', [
+            'name' => 'Grade 11 Paper', 'grade' => '11', 'subject' => 'Maths',
+            'categories' => [[
+                'name' => 'Paper', 'fee_type' => 'weekly', 'start_month' => '2027-01', 'end_month' => '2027-01',
+                'schedules' => [['day_of_week' => 6, 'start_time' => '10:30', 'end_time' => '12:00']],
+                'fee_options' => [['name' => 'Normal', 'amount' => 500]],
+            ]],
+        ])->assertCreated()->json('data.categories.0');
+        $this->postJson('/api/v1/enrollments', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $this->studentId,
+            'class_category_id' => $paper['id'], 'fee_option_id' => $paper['fee_options'][0]['id'],
+        ])->assertCreated();
+
+        $this->at('2027-01-09 07:30');
+        $this->postJson('/api/v1/attendance/scan', ['card' => 'ST001'])
+            ->assertOk()
+            ->assertJsonCount(2, 'classes')
+            ->assertJsonPath('classes.0.fee.label', 'January fee not paid')
+            ->assertJsonPath('classes.1.fee.label', "Today's fee not paid");
+    }
+
     private function enroll(): void
     {
         $theory = $this->class['categories'][0];
