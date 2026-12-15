@@ -1,0 +1,103 @@
+# Nexora Tutor on Coolify (Docker Compose build pack, public Git repo).
+#
+# In Coolify:
+#   - Give the "app" service your domain (e.g. https://tutor.nexorait.lk).
+#   - Put the settings in Environment Variables (see COOLIFY.md). Coolify
+#     shows every ${...} below there.
+#   - MySQL is part of this file. (Or use a Coolify MySQL database and set
+#     DB_HOST to it, then remove the "mysql" service.)
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    environment: &env
+      APP_NAME: "Nexora Tutor"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${APP_URL:-https://tutor.nexorait.lk}
+      APP_TIMEZONE: Asia/Colombo
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      # Coolify's proxy is in front: trust it for HTTPS and the visitor's IP
+      TRUSTED_PROXIES: "*"
+      DB_CONNECTION: mysql
+      DB_HOST: ${DB_HOST:-mysql}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:-nexora_tutor}
+      DB_USERNAME: ${DB_USERNAME:-nexora}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SESSION_DRIVER: database
+      SESSION_LIFETIME: 120
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_ENCRYPT: "true"
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync
+      SMS_DRIVER: ${SMS_DRIVER:-chatbiz}
+      SMS_BASE_URL: ${SMS_BASE_URL}
+      SMS_USER_ID: ${SMS_USER_ID}
+      SMS_API_KEY: ${SMS_API_KEY}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-NexoraEDU}
+      OTP_TEST_NUMBERS: ${OTP_TEST_NUMBERS:-}
+      OTP_TEST_CODE: ${OTP_TEST_CODE:-}
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT:-465}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-ssl}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@nexorait.lk}
+      MAIL_FROM_NAME: "Nexora Tutor"
+      NEXORA_SUPER_ADMINS: ${NEXORA_SUPER_ADMINS:-0768971213}
+      NEXORA_ADMIN_EMAIL: ${NEXORA_ADMIN_EMAIL}
+      CHROME_PATH: /usr/bin/chromium
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    expose:
+      - "80"
+
+  # Class days close by themselves, students with no attendance become
+  # inactive, old login codes are removed (php artisan schedule:work)
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      <<: *env
+      NEXORA_ROLE: scheduler
+    volumes:
+      - storage:/var/www/html/storage
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command: ["su", "-s", "/bin/sh", "www-data", "-c", "php artisan schedule:work"]
+    healthcheck:
+      disable: true
+
+  mysql:
+    image: mysql:8.4
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-nexora_tutor}
+      MYSQL_USER: ${DB_USERNAME:-nexora}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  storage:
+  mysql:

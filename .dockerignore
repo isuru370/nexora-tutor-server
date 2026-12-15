@@ -1,0 +1,21 @@
+# Not copied into the Docker image
+.git
+.github
+.env
+.env.*
+!.env.example
+!.env.production.example
+node_modules
+vendor
+public/build
+public/hot
+tests
+.phpunit.cache
+.phpunit.result.cache
+*.sqlite
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+!storage/**/.gitignore
+deploy

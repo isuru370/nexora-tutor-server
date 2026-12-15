@@ -59,7 +59,8 @@ class HtmlPdf
         File::put($in, $html);
 
         try {
-            $result = Process::timeout(60)->run([
+            // HOME: Chrome writes a little there; the web user's home may be read-only
+            $result = Process::timeout(60)->env(['HOME' => $dir])->run([
                 $chrome,
                 '--headless=new',
                 '--disable-gpu',
