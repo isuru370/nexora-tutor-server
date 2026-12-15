@@ -43,6 +43,34 @@ class AppLinkTest extends TestCase
         $this->get(str_replace('month%3D2026-12', 'month%3D2026-11', $path))->assertForbidden();
     }
 
+    public function test_the_app_saves_the_open_report_as_excel_or_pdf(): void
+    {
+        $tenant = Tenant::create(['name' => 'Success Academy']);
+        $tenant->forceFill(['status' => 'approved', 'profile_completed_at' => now()])->save();
+        $teacher = User::create(['tenant_id' => $tenant->id, 'mobile' => '94771234567', 'name' => 'Saman'])->fresh();
+        Sanctum::actingAs($teacher);
+
+        // Excel of the page the app has open
+        $this->get('/api/v1/reports/file?format=xlsx&to='.urlencode('/reports/income?month=2026-12'))->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        // PDF: the print page with its styles inside, no print bar
+        $pdf = $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/reports/summary?month=2026-12'))->assertOk()
+            ->assertHeader('X-File-Name', 'success-academy-class-summary-december-2026')
+            ->assertSee('Success Academy')
+            ->assertDontSee('window.print()', false)
+            ->assertDontSee('Save as PDF');
+        $this->assertStringNotContainsString('/build/assets/', $pdf->getContent());
+
+        // Admissions and card replace have their own export
+        $this->get('/api/v1/reports/file?format=pdf&to='.urlencode('/unpaid-admissions?month=2026-12'))->assertOk()->assertSee('Success Academy');
+        $this->get('/api/v1/reports/file?format=xlsx&to='.urlencode('/cards/report?month=2026-12'))->assertOk();
+
+        // Only report pages
+        $this->getJson('/api/v1/reports/file?format=pdf&to='.urlencode('/settings'))->assertStatus(422);
+        $this->getJson('/api/v1/reports/file?format=doc&to='.urlencode('/reports'))->assertStatus(422);
+    }
+
     public function test_a_link_needs_the_app_login(): void
     {
         $this->postJson('/api/v1/web-link', ['to' => '/reports'])->assertUnauthorized();

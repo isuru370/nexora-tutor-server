@@ -11,10 +11,12 @@
     </style>
 </head>
 <body class="bg-surface font-sans text-navy-900">
+    @unless (request()->boolean('app_file'))
     <div class="no-print flex items-center justify-between gap-3 border-b border-navy-100 bg-white px-4 py-3 text-sm">
         <span class="text-navy-500">Choose <b>Save as PDF</b> as the printer to download the PDF.</span>
         <button type="button" onclick="window.print()" class="btn-dark">Print / Save PDF</button>
     </div>
+    @endunless
     <div class="mx-auto max-w-[1100px] p-6 print:p-0">
         <div class="mb-4 flex items-end justify-between border-b-4 border-brand-500 pb-3">
             <div>
@@ -26,6 +28,8 @@
         @include('reports._body')
         <p class="mt-4 text-[10px] text-navy-500">Nexora Tutor</p>
     </div>
+    @unless (request()->boolean('app_file'))
     <script>window.addEventListener('load', () => setTimeout(() => window.print(), 400));</script>
+    @endunless
 </body>
 </html>

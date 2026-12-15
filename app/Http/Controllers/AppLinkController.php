@@ -22,13 +22,20 @@ class AppLinkController extends Controller
     /** Pages the app may open */
     public const ALLOWED = ['/reports', '/unpaid-admissions', '/cards/report'];
 
+    /** A report page of this site (no other host) */
+    public static function allowed(string $to): bool
+    {
+        $path = parse_url($to, PHP_URL_PATH) ?: '';
+
+        return ! str_contains($to, '//')
+            && collect(self::ALLOWED)->contains(fn ($p) => $path === $p || str_starts_with($path, $p.'/'));
+    }
+
     public function create(Request $request): JsonResponse
     {
         $data = $request->validate(['to' => ['required', 'string', 'max:500']]);
         $to = '/'.ltrim($data['to'], '/');
-        $path = parse_url($to, PHP_URL_PATH) ?: '';
-        $ok = collect(self::ALLOWED)->contains(fn ($p) => $path === $p || str_starts_with($path, $p.'/'));
-        abort_unless($ok && ! str_contains($to, '//'), 422, 'This page cannot be opened from the app.');
+        abort_unless(self::allowed($to), 422, 'This page cannot be opened from the app.');
 
         $nonce = Str::random(32);
         Cache::put('app-link:'.$nonce, $request->user()->id, now()->addMinutes(2));

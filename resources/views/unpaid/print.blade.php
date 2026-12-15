@@ -24,10 +24,12 @@
     </style>
 </head>
 <body>
+    @unless (request()->boolean('app_file'))
     <div class="bar">
         <span class="muted">Choose <b>Save as PDF</b> as the printer to download the PDF.</span>
         <button type="button" onclick="window.print()">Print / Save PDF</button>
     </div>
+    @endunless
 
     <div class="page">
         <div class="head">
@@ -70,6 +72,10 @@
         <p class="muted" style="margin-top:18px;font-size:10px">Nexora Tutor</p>
     </div>
 
+    @unless (request()->boolean('app_file'))
+
     <script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>
+
+    @endunless
 </body>
 </html>
