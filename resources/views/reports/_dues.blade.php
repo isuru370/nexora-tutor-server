@@ -45,4 +45,4 @@
     </table>
 </div>
 @if ($page)<div class="mt-4 print:hidden">{{ $page->links() }}</div>@endif
-<p class="mt-2 text-[11px] text-navy-500">Months up to this month that are not paid (months with no attendance are not counted when that rule is on), and class days the student came but did not pay. Free cards are not shown.</p>
+<p class="mt-2 text-[11px] text-navy-500">Months up to this month that are not paid (months with no attendance are not counted when that rule is on), and class days the student was present but did not pay. Free cards are not shown.</p>

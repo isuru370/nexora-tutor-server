@@ -3,7 +3,7 @@
     <div class="hero col-span-2 rounded-3xl p-5 text-white print:bg-navy-900">
         <div class="text-xs font-medium text-white/60">Attendance</div>
         <div class="mt-1 text-3xl font-bold tracking-tight">{{ number_format($data['percent'], 1) }}%</div>
-        <div class="mt-1 text-xs text-white/60">{{ $data['came'] }} came · {{ $data['absent'] }} absent</div>
+        <div class="mt-1 text-xs text-white/60">{{ $data['came'] }} present · {{ $data['absent'] }} absent</div>
     </div>
     <div class="panel p-5">
         <div class="text-xs font-medium text-navy-500">Class days held</div>
@@ -23,7 +23,7 @@
                 <th class="px-3 py-3">Class</th>
                 <th class="px-3 py-3">Time</th>
                 <th class="px-3 py-3 text-center">In class</th>
-                <th class="px-3 py-3 text-center">Came</th>
+                <th class="px-3 py-3 text-center">Present</th>
                 <th class="px-3 py-3 text-center">Absent</th>
                 <th class="px-4 py-3 text-right">%</th>
             </tr>

@@ -188,19 +188,19 @@
                 </span>
                 <span class="min-w-0">
                     <span class="block font-semibold">Attendance · {{ $money['month_label'] }}</span>
-                    <span class="text-sm text-navy-500">{{ number_format($attendance['came']) }} came · {{ number_format($attendance['absent']) }} absent · {{ $attendance['held'] }} class days</span>
+                    <span class="text-sm text-navy-500">{{ number_format($attendance['came']) }} present · {{ number_format($attendance['absent']) }} absent · {{ $attendance['held'] }} class days</span>
                 </span>
             </a>
 
-            {{-- Came but not paid this month --}}
+            {{-- Present but not paid this month --}}
             <div class="panel mb-6 p-5">
                 <div class="flex items-center justify-between gap-2">
-                    <h3 class="font-semibold">Came, but not paid</h3>
+                    <h3 class="font-semibold">Present, not paid</h3>
                     <span @class(['chip', 'bg-red-50 text-red-700' => $feeDue['people'] > 0, 'bg-emerald-50 text-emerald-700' => $feeDue['people'] === 0])>{{ $feeDue['people'] }}</span>
                 </div>
                 <p class="text-xs text-navy-500">{{ $money['month_label'] }} fee, monthly classes</p>
                 @if ($feeDue['students']->isEmpty())
-                    <p class="mt-3 text-sm text-emerald-700">Everyone who came has paid 🎉</p>
+                    <p class="mt-3 text-sm text-emerald-700">Everyone present has paid 🎉</p>
                 @else
                     <ul class="mt-3 divide-y divide-navy-50">
                         @foreach ($feeDue['students'] as $st)
