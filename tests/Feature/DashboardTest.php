@@ -70,6 +70,7 @@ class DashboardTest extends TestCase
             ->assertJsonPath('data.today.0.present', 1)
             ->assertJsonPath('data.today.0.enrolled', 1)
             ->assertJsonPath('data.today.0.state', 'live')
+            ->assertJsonPath('data.sms.approved', false)->assertJsonPath('data.sms.balance', 0)
             ->assertJsonPath('data.fee_due.people', 1)              // came, January not paid
             ->assertJsonPath('data.fee_due.students.0.name', 'K. Perera')
             ->assertJsonPath('data.money.month_label', 'January')
