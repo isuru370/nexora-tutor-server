@@ -182,7 +182,7 @@ class ClassFeeTest extends TestCase
         ])->assertCreated(); // only a warning in the app
 
         // Class fee SMS (its own switch)
-        $this->teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved'])->save();
+        $this->teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved', 'sms_balance' => 100])->save();
         $this->putJson('/api/v1/me/settings', ['sms_class_fee' => true])->assertOk();
         $this->postJson('/api/v1/receipts/class-fees', [
             'client_uuid' => (string) Str::uuid(), 'student_id' => $id, 'items' => [['enrollment_id' => $theory, 'month' => '2027-03']],

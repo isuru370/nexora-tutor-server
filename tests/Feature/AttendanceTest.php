@@ -111,7 +111,7 @@ class AttendanceTest extends TestCase
     {
         $this->enroll();
         $tenant = $this->teacher->tenant;
-        $tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved'])->save();
+        $tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved', 'sms_balance' => 100])->save();
         $this->putJson('/api/v1/me/settings', ['sms_attendance' => true])->assertOk();
 
         // Sent at 12:00; marked on the phone at 07:45 (inside the window)
@@ -142,7 +142,7 @@ class AttendanceTest extends TestCase
 
         // Cancelled (with schedule SMS to parents)
         $tenant = $this->teacher->tenant;
-        $tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved', 'sms_schedule' => true])->save();
+        $tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved', 'sms_schedule' => true, 'sms_balance' => 100])->save();
         $this->at('2027-01-09 07:00');
         $day = $this->getJson('/api/v1/sessions?from=2027-01-09&to=2027-01-09')->json('data.0.id');
         $this->postJson("/api/v1/sessions/{$day}/cancel", ['reason' => 'Poya day'])->assertOk();

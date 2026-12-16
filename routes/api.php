@@ -56,6 +56,10 @@ Route::prefix('v1')->group(function () {
             Route::post('me/sms-sender/receipt', [ProfileController::class, 'uploadReceipt'])->middleware('throttle:receipt');
             Route::put('me/settings', [ProfileController::class, 'settings']);
 
+            // SMS balance and top-up
+            Route::get('me/sms', [ProfileController::class, 'sms']);
+            Route::post('me/sms/topup', [ProfileController::class, 'smsTopup'])->middleware('throttle:receipt');
+
             // Admissions and receipts
             Route::get('admissions/unpaid', [ReceiptController::class, 'unpaid']);
             Route::get('admissions', [AdmissionController::class, 'index']);

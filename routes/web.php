@@ -72,6 +72,10 @@ Route::middleware(['auth', 'tenant'])->group(function () {
         Route::get('sms-sender/pay', [SmsSenderController::class, 'pay'])->name('sender.pay');
         Route::post('sms-sender/receipt', [SmsSenderController::class, 'upload'])->middleware('throttle:receipt')->name('sender.receipt');
 
+        // SMS balance and top-up (bank receipt, Nexora checks)
+        Route::get('sms', [\App\Http\Controllers\Web\SmsTopupController::class, 'index'])->name('sms.index');
+        Route::post('sms/topup', [\App\Http\Controllers\Web\SmsTopupController::class, 'store'])->middleware('throttle:receipt')->name('sms.topup');
+
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         // QR attendance (camera or USB scanner)
@@ -175,6 +179,8 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->name('admin.')->gro
     Route::get('sms-payments', [SmsPaymentController::class, 'index'])->name('payments.index');
     Route::get('sms-payments/{payment}/receipt', [SmsPaymentController::class, 'receipt'])->name('payments.receipt');
     Route::post('sms-payments/{payment}', [SmsPaymentController::class, 'review'])->name('payments.review');
+    Route::get('sms-topups/{topup}/receipt', [SmsPaymentController::class, 'topupReceipt'])->name('topups.receipt');
+    Route::post('sms-topups/{topup}', [SmsPaymentController::class, 'reviewTopup'])->name('topups.review');
     Route::get('settings', [TutorController::class, 'settings'])->name('settings');
     Route::put('settings', [TutorController::class, 'saveSettings'])->name('settings.save');
 });

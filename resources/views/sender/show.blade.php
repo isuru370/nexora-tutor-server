@@ -13,6 +13,9 @@
             <div class="rounded-2xl bg-emerald-50 p-5 text-emerald-900 ring-1 ring-emerald-200">
                 <div class="font-semibold">ඔබේ Sender ID එක අනුමතයි ✓</div>
                 <p class="mt-1">දැන් SMS යන්නේ <span class="rounded bg-white px-1.5 font-mono font-semibold">{{ $info['name'] }}</span> නමින්.</p>
+                <a href="{{ route('sms.index') }}" class="mt-3 inline-flex rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700">
+                    SMS {{ number_format($tenant->sms_balance) }} ක් ඉතුරුයි · Top up &rarr;
+                </a>
             </div>
         @elseif ($status === 'requested')
             <div class="rounded-2xl bg-sky-50 p-5 text-sky-900 ring-1 ring-sky-200">

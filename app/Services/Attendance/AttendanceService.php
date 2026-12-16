@@ -8,7 +8,7 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\Sms\SmsService;
+use App\Services\Sms\TutorSms;
 use App\Support\CardNumber;
 use App\Support\TenantContext;
 use Carbon\CarbonImmutable;
@@ -294,13 +294,8 @@ class AttendanceService
             $attendance->marked_at->setTimezone(config('services.nexora.timezone', 'Asia/Colombo'))->format('h:i A'),
         );
 
-        try {
-            $result = app(SmsService::class)->withSender($tenant->sms_sender_name)->send($student->guardian_mobile, $message);
-            $status = $result['success'] ? 'sent' : 'failed';
-        } catch (\Throwable $e) {
-            report($e);
-            $status = 'failed';
-        }
+        // Paid from the tutor's SMS balance; with no balance it is not sent
+        $status = app(TutorSms::class)->send($tenant, $student->guardian_mobile, $message, 'attendance');
 
         $attendance->forceFill(['sms_status' => $status])->saveQuietly();
     }

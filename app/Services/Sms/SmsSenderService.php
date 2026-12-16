@@ -77,7 +77,7 @@ class SmsSenderService
             }]);
         }
 
-        [$bytes, $mime] = $this->readReceipt($file);
+        [$bytes, $mime] = self::readReceipt($file);
 
         return DB::transaction(function () use ($tenant, $user, $bytes, $mime) {
             $payment = SmsSenderPayment::create([
@@ -149,7 +149,7 @@ class SmsSenderService
     }
 
     /** @return array{0: string, 1: string} [bytes, mime] */
-    private function readReceipt(UploadedFile|string $file): array
+    public static function readReceipt(UploadedFile|string $file): array
     {
         if ($file instanceof UploadedFile) {
             if (! $file->isValid()) {

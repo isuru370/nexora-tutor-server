@@ -109,10 +109,22 @@
                         <span class="rounded-md bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">ON</span>
                     @endif
                 </a>
+                {{-- SMS balance (after the sender ID is approved) --}}
+                @if ($tenant->sms_sender_status === 'approved')
+                    @php $active = request()->routeIs('sms.*'); @endphp
+                    <a href="{{ route('sms.index') }}" @class(['nav-item', 'nav-item-active' => $active])>
+                        <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        <span class="flex-1">SMS balance</span>
+                        <span @class(['rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                                      'bg-red-400/20 text-red-200' => $tenant->sms_balance < 50,
+                                      'bg-white/10 text-white/70' => $tenant->sms_balance >= 50])>{{ number_format($tenant->sms_balance) }}</span>
+                    </a>
+                @endif
             @endif
 
             @if ($user->isSuperAdmin())
-                @php $receiptsToCheck = \App\Models\SmsSenderPayment::query()->where('status', 'pending')->count(); @endphp
+                @php $receiptsToCheck = \App\Models\SmsSenderPayment::query()->where('status', 'pending')->count()
+                    + \App\Models\SmsTopup::query()->where('status', 'pending')->count(); @endphp
                 <p class="px-3 pt-4 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/35">Nexora admin</p>
                 @foreach ($admin as [$route, $pattern, $label, $icon])
                     @php $active = request()->routeIs(...(array) $pattern); @endphp

@@ -212,7 +212,7 @@ class AdmissionTest extends TestCase
         [$fee] = $this->admissions();
         $student = $this->student($teacher);
 
-        $teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved'])->save();
+        $teacher->tenant->forceFill(['sms_sender_name' => 'SamanMaths', 'sms_sender_status' => 'approved', 'sms_balance' => 100])->save();
         $this->putJson('/api/v1/me/settings', ['sms_receipts' => true])
             ->assertOk()->assertJsonPath('tenant.settings.sms_receipts', true);
 
