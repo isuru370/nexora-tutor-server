@@ -152,6 +152,25 @@ class ProfileController extends Controller
         return $this->payload($request->user());
     }
 
+    /** SMS left, prices, bank, top-ups and history */
+    public function sms(Request $request): JsonResponse
+    {
+        return response()->json(['data' => \App\Services\Sms\SmsTopupService::info($request->user()->tenant)]);
+    }
+
+    /** {amount, receipt: base64 photo / PDF} */
+    public function smsTopup(Request $request, \App\Services\Sms\SmsTopupService $topups): JsonResponse
+    {
+        abort_unless($request->user()->isOwner(), 403);
+        $data = $request->validate(
+            ['amount' => ['required', 'numeric', 'min:1'], 'receipt' => ['required', 'string']],
+            ['amount.required' => 'Type the amount you paid.', 'receipt.required' => 'Choose the receipt photo.'],
+        );
+        $topups->upload($request->user()->tenant, $request->user(), (float) $data['amount'], $data['receipt']);
+
+        return response()->json(['data' => \App\Services\Sms\SmsTopupService::info($request->user()->tenant->fresh())], 201);
+    }
+
     private function payload(User $user): JsonResponse
     {
         return response()->json(self::profile($user->fresh('tenant')));

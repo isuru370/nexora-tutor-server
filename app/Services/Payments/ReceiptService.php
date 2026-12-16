@@ -8,7 +8,7 @@ use App\Models\ReceiptItem;
 use App\Models\Student;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\Sms\SmsService;
+use App\Services\Sms\TutorSms;
 use App\Support\TenantContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -161,13 +161,8 @@ class ReceiptService
             $receipt->receipt_no,
         );
 
-        try {
-            $result = app(SmsService::class)->withSender($tenant->sms_sender_name)->send($student->guardian_mobile, $message);
-            $status = $result['success'] ? 'sent' : 'failed';
-        } catch (\Throwable $e) {
-            report($e);
-            $status = 'failed';
-        }
+        // Paid from the tutor's SMS balance; with no balance it is not sent
+        $status = app(TutorSms::class)->send($tenant, $student->guardian_mobile, $message, 'receipt', $receipt->receipt_no);
 
         $receipt->forceFill(['sms_status' => $status])->saveQuietly();
     }

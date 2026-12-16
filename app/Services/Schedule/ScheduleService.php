@@ -11,7 +11,7 @@ use App\Services\Attendance\AttendanceService;
 use App\Services\Classes\SessionGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use App\Services\Sms\SmsService;
+use App\Services\Sms\TutorSms;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -164,11 +164,7 @@ class ScheduleService
             $from->format('d M'),
         );
 
-        try {
-            app(SmsService::class)->withSender($tenant->sms_sender_name)->sendTo($numbers, $text);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        app(TutorSms::class)->send($tenant, $numbers, $text, 'schedule');
     }
 
     public function between(string $from, string $to, ?int $classId = null)
@@ -302,11 +298,7 @@ class ScheduleService
             return;
         }
 
-        try {
-            app(SmsService::class)->withSender($tenant->sms_sender_name)->sendTo($numbers, $tenant->name.': '.$text);
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        app(TutorSms::class)->send($tenant, $numbers, $tenant->name.': '.$text, 'schedule');
     }
 
     private function time(?string $hhmm): string

@@ -16,6 +16,10 @@ class PlatformSettings
         'sender_id_fee' => ['SMS sender ID (one time), Rs.', '4800', 'money'],
         'sms_rate_english' => ['One English SMS (160 letters), Rs.', '0.70', 'money'],
         'sms_rate_sinhala' => ['One Sinhala / Tamil SMS (70 letters), Rs.', '0.70', 'money'],
+        'sms_topup_min' => ['Smallest SMS top-up, Rs.', '500', 'money'],
+
+        // Only Nexora sees this (profit on the SMS page)
+        'sms_cost' => ['What one SMS costs Nexora (tutors do not see this), Rs.', '0.57', 'money'],
 
         // Where tutors pay the sender ID fee
         'bank_name' => ['Bank', null, 'text'],
@@ -73,6 +77,7 @@ class PlatformSettings
             'sender_id_fee' => $money($all['sender_id_fee']),
             'sms_rate_english' => $money($all['sms_rate_english']),
             'sms_rate_sinhala' => $money($all['sms_rate_sinhala']),
+            'sms_topup_min' => $money($all['sms_topup_min']),
             'english_chars_per_sms' => 160,
             'sinhala_chars_per_sms' => 70,
         ];
