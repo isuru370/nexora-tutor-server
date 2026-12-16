@@ -180,6 +180,9 @@
 
         {{-- Side --}}
         <aside class="space-y-0 lg:col-span-2">
+            {{-- Sender ID steps, or SMS left + Top up --}}
+            @include('sender._dashboard_card')
+
             {{-- Attendance this month --}}
             <a href="{{ route('reports.show', ['tab' => 'daily-attendance']) }}" class="panel mb-6 flex items-center gap-4 p-5 transition hover:ring-brand-300">
                 @php $pct = $attendance['percent']; $deg = round($pct * 3.6); @endphp
@@ -230,7 +233,6 @@
                 </div>
             @endif
 
-            @include('sender._dashboard_card')
 
             @if ($unpaid > 0 && \Illuminate\Support\Facades\Route::has('unpaid.index'))
                 <a href="{{ route('unpaid.index') }}" class="mb-6 flex items-center gap-4 rounded-3xl bg-gradient-to-br from-amber-50 to-white p-5 shadow-soft ring-1 ring-amber-200 transition hover:ring-amber-300">

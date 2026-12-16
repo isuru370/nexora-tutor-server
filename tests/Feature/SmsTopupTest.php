@@ -133,6 +133,18 @@ class SmsTopupTest extends TestCase
         $this->getJson('/api/v1/me/sms')->assertJsonMissingPath('data.cost');
     }
 
+    public function test_dashboard_shows_the_sms_left_and_top_up(): void
+    {
+        $tutor = $this->tutor();
+        $tutor->tenant->forceFill(['sms_balance' => 1399])->save();
+        $this->actingAs($tutor->fresh())->get('/dashboard')->assertOk()
+            ->assertSee('1,399')->assertSee('Top up')->assertSee(route('sms.index'));
+
+        // No approved sender ID: no SMS card
+        $tutor->tenant->forceFill(['sms_sender_status' => 'none'])->save();
+        $this->actingAs($tutor->fresh())->get('/dashboard')->assertOk()->assertDontSee('Top up');
+    }
+
     private function tutor(): User
     {
         $tenant = Tenant::create(['name' => 'Saman Sir Maths']);
