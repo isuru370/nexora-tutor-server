@@ -23,6 +23,9 @@ class EnrollmentService
 
         // Another tutor's category: not found
         $category = ClassCategory::query()->findOrFail($categoryId);
+        if (! $category->is_active) {
+            throw ValidationException::withMessages(['class_category_id' => $category->name.' was removed from this class.']);
+        }
 
         $feeOption = null;
         if (! $freeCard) {

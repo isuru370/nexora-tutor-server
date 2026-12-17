@@ -89,6 +89,17 @@ class ClassSession extends Model
         ];
     }
 
+    public function attendances(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
+    /** Per-day class fees paid for this day */
+    public function receiptItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ReceiptItem::class);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(ClassCategory::class, 'class_category_id');

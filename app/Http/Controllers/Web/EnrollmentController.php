@@ -22,7 +22,7 @@ class EnrollmentController extends Controller
         $current = $this->enrollments->forStudent($model);
 
         $classes = TutorClass::query()
-            ->with(['grade', 'categories.schedules', 'categories.feeOptions'])
+            ->with(['grade', 'categories' => fn ($q) => $q->where('is_active', true), 'categories.schedules', 'categories.feeOptions'])
             ->orderBy('name')
             ->get();
 
@@ -43,7 +43,7 @@ class EnrollmentController extends Controller
     public function quick(): View
     {
         $classes = TutorClass::query()
-            ->with(['grade', 'categories.schedules', 'categories.feeOptions'])
+            ->with(['grade', 'categories' => fn ($q) => $q->where('is_active', true), 'categories.schedules', 'categories.feeOptions'])
             ->orderBy('name')
             ->get();
 

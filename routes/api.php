@@ -109,6 +109,7 @@ Route::prefix('v1')->group(function () {
             Route::get('classes', [ClassController::class, 'index']);
             Route::post('classes', [ClassController::class, 'store']);
             Route::get('classes/{class}', [ClassController::class, 'show'])->whereNumber('class');
+            Route::put('classes/{class}', [ClassController::class, 'update'])->whereNumber('class');
             Route::delete('classes/{class}', [ClassController::class, 'destroy'])->whereNumber('class');
 
             Route::get('students', [StudentController::class, 'index']);

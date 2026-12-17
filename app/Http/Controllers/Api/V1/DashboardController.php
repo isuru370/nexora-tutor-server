@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Receipt;
 use App\Services\Dashboard\Dashboard;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * GET /api/v1/dashboard  the same numbers as the web dashboard, for the app.
@@ -13,7 +14,7 @@ use Illuminate\Http\JsonResponse;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Dashboard $dashboard): JsonResponse
+    public function __invoke(Request $request, Dashboard $dashboard): JsonResponse
     {
         $d = $dashboard->data();
         $kind = fn (Receipt $r) => $r->items->pluck('kind')->unique()->values()->all();
@@ -49,6 +50,11 @@ class DashboardController extends Controller
                 'students' => $d['feeDue']['students']->map(fn ($s) => ['id' => $s->id, 'name' => $s->initial_name, 'card_number' => $s->card_number])->values(),
             ],
             'unpaid_admissions' => $d['unpaid'],
+            // SMS left (only with an approved sender ID)
+            'sms' => [
+                'approved' => $request->user()->tenant->canSendSms(),
+                'balance' => (int) $request->user()->tenant->sms_balance,
+            ],
             'birthdays' => $d['birthdays']->map(fn ($s) => ['id' => $s->id, 'name' => $s->initial_name, 'card_number' => $s->card_number])->values(),
         ]]);
     }

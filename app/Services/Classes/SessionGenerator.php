@@ -15,10 +15,15 @@ use Carbon\CarbonImmutable;
 class SessionGenerator
 {
     /** @return int how many class days were made */
-    public function generate(ClassSchedule $schedule, int $tutorClassId): int
+    public function generate(ClassSchedule $schedule, int $tutorClassId, ?CarbonImmutable $from = null): int
     {
+        $start = CarbonImmutable::parse($schedule->start_month)->startOfMonth();
+        if ($from && $from->gt($start)) {
+            $start = $from->startOfDay();
+        }
+
         $dates = $this->dates(
-            CarbonImmutable::parse($schedule->start_month)->startOfMonth(),
+            $start,
             CarbonImmutable::parse($schedule->end_month)->endOfMonth(),
             (int) $schedule->day_of_week,
         );

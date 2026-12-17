@@ -19,7 +19,14 @@ class ClassQuery
     public static function detail(): Builder
     {
         return TutorClass::query()
-            ->with(['grade', 'subject', 'categories.schedules', 'categories.feeOptions'])
+            // Hidden categories (removed in an edit) are not shown; their history stays
+            ->with([
+                'grade',
+                'subject',
+                'categories' => fn ($q) => $q->where('is_active', true),
+                'categories.schedules',
+                'categories.feeOptions',
+            ])
             ->withCount('sessions')
             ->withMin(['sessions as next_session_date' => fn ($q) => $q
                 ->where('date', '>=', today()->toDateString())
