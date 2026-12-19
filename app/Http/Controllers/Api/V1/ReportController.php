@@ -62,6 +62,9 @@ class ReportController extends Controller
             'counts' => (object) $d['counts']->all(),
             'alerts' => $d['alerts'],
             'collected' => $d['collected'],
+            'tutor_percent' => $d['tutor_percent'],
+            'institute' => $d['institute'],
+            'tutor_share' => $d['tutor_share'],
             'months' => collect(AdmissionReport::months())->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
         ]]);
     }

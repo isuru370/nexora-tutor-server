@@ -27,6 +27,7 @@ class TutorClassResource extends JsonResource
             'grade' => $this->whenLoaded('grade', fn () => $this->grade?->name),
             'subject' => $this->whenLoaded('subject', fn () => $this->subject?->name),
             'is_active' => $this->is_active,
+            'tutor_percent' => (float) ($this->tutor_percent ?? 100),
             'sessions_count' => $this->whenCounted('sessions'),
             'next_session_date' => $this->when(
                 array_key_exists('next_session_date', $this->getAttributes()),

@@ -68,6 +68,8 @@ class StoreClassRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'grade' => ['nullable', 'string', 'max:50'],
             'subject' => ['nullable', 'string', 'max:100'],
+            // The tutor's share of class fees when an institute keeps part (empty = 100)
+            'tutor_percent' => ['nullable', 'numeric', 'min:1', 'max:100'],
 
             'categories' => ['required', 'array', 'min:1', 'max:10'],
             'categories.*.name' => ['required', 'string', 'max:100'],

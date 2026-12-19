@@ -19,9 +19,25 @@
     <div class="hero rounded-3xl p-5 text-white print:bg-navy-900">
         <div class="text-xs font-medium text-white/60">{{ $t['net'] < 0 ? 'Loss' : 'Profit' }}</div>
         <div @class(['mt-1 text-3xl font-bold tracking-tight', 'text-red-300' => $t['net'] < 0])>{{ $rs($t['net']) }}</div>
-        <div class="mt-1 text-xs text-white/60">Income − expenses</div>
+        <div class="mt-1 text-xs text-white/60">{{ $t['institute'] > 0 ? 'Your share − expenses' : 'Income − expenses' }}</div>
     </div>
 </div>
+
+@if ($t['institute'] > 0)
+    {{-- Classes held at an institute: the fee is split --}}
+    <div class="mt-3 grid grid-cols-2 gap-3">
+        <div class="panel p-4">
+            <div class="text-xs font-medium text-navy-500">Your share</div>
+            <div class="mt-1 text-lg font-bold tracking-tight text-emerald-700">{{ $rs($t['tutor']) }}</div>
+            <div class="text-[11px] text-navy-500">Income − institute share</div>
+        </div>
+        <div class="panel p-4">
+            <div class="text-xs font-medium text-navy-500">Institute share</div>
+            <div class="mt-1 text-lg font-bold tracking-tight text-amber-700">{{ $rs($t['institute']) }}</div>
+            <div class="text-[11px] text-navy-500">Kept by the institute from class fees</div>
+        </div>
+    </div>
+@endif
 
 <div class="mt-3 grid grid-cols-3 gap-3">
     @foreach (\App\Services\Reports\Reports::TYPES as $key => $label)
@@ -42,6 +58,9 @@
                 @forelse ($data['by_class'] as $c)
                     <li>
                         <div class="flex justify-between gap-2 text-sm"><span class="truncate">{{ $c['name'] }} <span class="text-navy-500">· {{ $c['payments'] }}</span></span><span class="font-semibold">{{ $rs($c['total']) }}</span></div>
+                        @if ($c['institute'] > 0)
+                            <div class="text-[11px] text-navy-500">You {{ $rs($c['tutor']) }} ({{ rtrim(rtrim(number_format($c['tutor_percent'], 2), '0'), '.') }}%) · Institute {{ $rs($c['institute']) }}</div>
+                        @endif
                         <div class="mt-1 h-1.5 rounded-full bg-navy-50"><div class="h-full rounded-full bg-brand-600" style="width: {{ round($c['total'] / $max * 100) }}%"></div></div>
                     </li>
                 @empty
@@ -83,6 +102,7 @@
                 <th class="px-3 py-3 text-right">Class fees</th>
                 <th class="px-3 py-3 text-right">Card replace</th>
                 <th class="px-3 py-3 text-right">Income</th>
+                @if ($t['institute'] > 0)<th class="px-3 py-3 text-right">Institute</th>@endif
                 <th class="px-3 py-3 text-right">Expenses</th>
                 <th class="px-4 py-3 text-right">Profit</th>
             </tr>
@@ -101,6 +121,7 @@
                             {{ $r['total'] ? number_format($r['total'], 2) : '-' }}
                         </div>
                     </td>
+                    @if ($t['institute'] > 0)<td class="px-3 py-2 text-right text-amber-700">{{ $r['institute'] ? number_format($r['institute'], 2) : '-' }}</td>@endif
                     <td class="px-3 py-2 text-right text-red-700">{{ $r['expenses'] ? number_format($r['expenses'], 2) : '-' }}</td>
                     <td @class(['px-4 py-2 text-right font-semibold', 'text-red-700' => $r['net'] < 0])>{{ $r['net'] ? number_format($r['net'], 2) : '-' }}</td>
                 </tr>
@@ -114,6 +135,7 @@
                 <td class="px-3 py-2 text-right">{{ number_format($t['class_fee'], 2) }}</td>
                 <td class="px-3 py-2 text-right">{{ number_format($t['card_replace'], 2) }}</td>
                 <td class="px-3 py-2 text-right">{{ number_format($t['total'], 2) }}</td>
+                @if ($t['institute'] > 0)<td class="px-3 py-2 text-right text-amber-700">{{ number_format($t['institute'], 2) }}</td>@endif
                 <td class="px-3 py-2 text-right text-red-700">{{ number_format($t['expenses'], 2) }}</td>
                 <td @class(['px-4 py-2 text-right', 'text-red-700' => $t['net'] < 0])>{{ number_format($t['net'], 2) }}</td>
             </tr>

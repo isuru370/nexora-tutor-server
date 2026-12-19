@@ -18,6 +18,7 @@ class TutorClass extends Model
         'name',
         'grade_id',
         'subject_id',
+        'tutor_percent',
         'is_active',
     ];
 
@@ -25,6 +26,7 @@ class TutorClass extends Model
     {
         return [
             'is_active' => 'boolean',
+            'tutor_percent' => 'float',
         ];
     }
 
