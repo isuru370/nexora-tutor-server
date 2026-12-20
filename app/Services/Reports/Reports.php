@@ -110,7 +110,7 @@ class Reports
                 ->whereIn('receipt_items.class_category_id', $ids)
                 ->where(fn ($q) => $q->whereOnDay('receipt_items.fee_month', $start->toDateString())
                     ->orWhereIn('receipt_items.class_session_id', $dayIds->all() ?: [0]))
-                ->get(['receipt_items.class_category_id', 'receipt_items.fee_month', 'receipt_items.class_session_id', 'receipt_items.student_id', 'receipt_items.amount', 'receipts.paid_at'])
+                ->get(['receipt_items.class_category_id', 'receipt_items.fee_month', 'receipt_items.class_session_id', 'receipt_items.student_id', 'receipt_items.amount', 'receipt_items.institute_amount', 'receipts.paid_at'])
                 ->groupBy('class_category_id');
 
             foreach ($chunk as $category) {
@@ -177,6 +177,7 @@ class Reports
                 'percent' => $in > 0 ? round($present / $in * 100, 1) : 0.0,
                 'status' => $status,
                 'paid' => $amount,
+                'institute' => round((float) $paid->sum('institute_amount'), 2),
                 'paid_on' => $lastPaid ? CarbonImmutable::parse($lastPaid, 'UTC')->setTimezone(self::tz())->format('d M') : null,
                 'alert' => $present > 0 && in_array($status, ['unpaid', 'part'], true),
             ];
@@ -200,6 +201,10 @@ class Reports
             'counts' => $rows->countBy('status'),
             'alerts' => $rows->where('alert', true)->count(),
             'collected' => (float) $rows->sum('paid'),
+            // The institute's share (classes held at an institute), and the tutor's
+            'tutor_percent' => (float) ($category->tutorClass->tutor_percent ?? 100),
+            'institute' => round((float) $rows->sum('institute'), 2),
+            'tutor_share' => round((float) $rows->sum('paid') - (float) $rows->sum('institute'), 2),
             'enrollments' => $enrollments,
         ];
     }
@@ -238,8 +243,11 @@ class Reports
                 $row[$kind] = (float) $items->where('kind', $kind)->sum('amount');
             }
             $row['total'] = (float) $list->sum('total');
+            // Kept by the institute (classes at an institute); the rest is the tutor's
+            $row['institute'] = round((float) $items->sum('institute_amount'), 2);
+            $row['tutor'] = round($row['total'] - $row['institute'], 2);
             $row['expenses'] = (float) ($spent[$d->toDateString()] ?? 0);
-            $row['net'] = round($row['total'] - $row['expenses'], 2);
+            $row['net'] = round($row['tutor'] - $row['expenses'], 2);
             $rows[] = $row;
         }
 
@@ -249,7 +257,8 @@ class Reports
             'rows' => $rows,
             'totals' => collect(array_keys(self::TYPES))->mapWithKeys(fn ($k) => [$k => (float) $rows->sum($k)])
                 ->put('receipts', $rows->sum('receipts'))->put('total', (float) $rows->sum('total'))
-                ->put('expenses', (float) $rows->sum('expenses'))->put('net', round((float) $rows->sum('total') - (float) $rows->sum('expenses'), 2))->all(),
+                ->put('institute', round((float) $rows->sum('institute'), 2))->put('tutor', round((float) $rows->sum('tutor'), 2))
+                ->put('expenses', (float) $rows->sum('expenses'))->put('net', round((float) $rows->sum('tutor') - (float) $rows->sum('expenses'), 2))->all(),
             'cancelled' => Receipt::query()->whereNotNull('cancelled_at')
                 ->where('paid_at', '>=', $from->startOfDay()->utc())->where('paid_at', '<', $to->addDay()->startOfDay()->utc())->count(),
         ];
@@ -267,14 +276,17 @@ class Reports
             ->whereIn('receipt_id', $receipts->pluck('id'))
             ->where('kind', ReceiptItem::CLASS_FEE)
             ->with('receipt:id')
-            ->get(['class_category_id', 'amount', 'receipt_id']);
-        $categories = ClassCategory::query()->with('tutorClass:id,name')
+            ->get(['class_category_id', 'amount', 'institute_amount', 'receipt_id']);
+        $categories = ClassCategory::query()->with('tutorClass:id,name,tutor_percent')
             ->whereIn('id', $classFees->pluck('class_category_id')->filter()->unique())->get()->keyBy('id');
 
         $byClass = $classFees->groupBy('class_category_id')->map(fn ($items, $id) => [
             'name' => ($categories[$id]->tutorClass->name ?? 'Class').' · '.($categories[$id]->name ?? ''),
             'payments' => $items->count(),
             'total' => (float) $items->sum('amount'),
+            'institute' => round((float) $items->sum('institute_amount'), 2),
+            'tutor' => round((float) $items->sum('amount') - (float) $items->sum('institute_amount'), 2),
+            'tutor_percent' => (float) ($categories[$id]->tutorClass->tutor_percent ?? 100),
         ])->sortByDesc('total')->values();
 
         $byMethod = $receipts->groupBy(fn ($r) => $r->payment_method ?: 'cash')

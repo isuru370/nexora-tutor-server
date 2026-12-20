@@ -26,7 +26,7 @@
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-navy-900">{{ $class->name }}</h1>
             <p class="mt-1 text-navy-500">
-                {{ collect([$class->grade ? 'Grade '.$class->grade->name : null, $class->subject?->name])->filter()->join(' · ') }}
+                {{ collect([$class->grade ? 'Grade '.$class->grade->name : null, $class->subject?->name, $class->tutor_percent < 100 ? 'Your share '.rtrim(rtrim(number_format($class->tutor_percent, 2), '0'), '.').'%' : null])->filter()->join(' · ') }}
                 · {{ $class->sessions_count }} class days
             </p>
         </div>

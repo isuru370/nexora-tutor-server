@@ -5,6 +5,7 @@
         'name' => old('name', ''),
         'grade' => old('grade', ''),
         'subject' => old('subject', $subject ?? ''),
+        'tutor_percent' => old('tutor_percent', ''),
         'categories' => old('categories'),
         'errors' => $errors->getMessages(),
         'categoryTypes' => $categoryTypes,
@@ -48,6 +49,7 @@
                 name: initial.name,
                 grade: initial.grade,
                 subject: initial.subject,
+                tutorPercent: initial.tutor_percent,
                 categories: initial.categories ? restore(initial.categories) : [category(initial.categoryTypes[0] ?? '')],
                 errors: initial.errors,
                 // The teacher's own category names from the database.
@@ -106,6 +108,17 @@
                 <div class="sm:col-span-2">
                     <label class="block text-sm font-medium">Subject <span class="text-navy-500">(optional)</span></label>
                     <input name="subject" x-model="subject" placeholder="Mathematics" class="mt-1.5 {{ $input }}">
+                </div>
+                <div class="sm:col-span-3">
+                    <label class="block text-sm font-medium">Your share of the fees <span class="text-navy-500">(optional)</span></label>
+                    <div class="mt-1.5 flex items-center gap-2">
+                        <input name="tutor_percent" x-model="tutorPercent" type="number" min="1" max="100" step="0.01" placeholder="100" class="w-32 rounded-xl px-3.5 py-2.5 ring-1 ring-navy-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <span class="text-sm text-navy-500">%</span>
+                    </div>
+                    <p class="mt-1 text-xs text-navy-500" x-show="tutorPercent && tutorPercent < 100"
+                       x-text="'Rs 1,000 fee: you Rs ' + Math.round(1000 * tutorPercent / 100).toLocaleString() + ', institute Rs ' + (1000 - Math.round(1000 * tutorPercent / 100)).toLocaleString()"></p>
+                    <p class="mt-1 text-xs text-navy-500" x-show="!tutorPercent || tutorPercent >= 100">For a class at an institute that keeps part of the fees, e.g. 80. Empty = 100% yours.</p>
+                    <p class="mt-1 text-sm text-red-600" x-text="err('tutor_percent')"></p>
                 </div>
             </div>
         </section>

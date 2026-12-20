@@ -272,11 +272,11 @@ class ReportController extends Controller
 
         // Income (daily rows)
         $rows = $data['rows']->map(fn ($r) => [
-            $r['date']->format('Y-m-d D'), $r['receipts'], $rs($r['admission']), $rs($r['class_fee']), $rs($r['card_replace']), $rs($r['total']), $rs($r['expenses']), $rs($r['net']),
+            $r['date']->format('Y-m-d D'), $r['receipts'], $rs($r['admission']), $rs($r['class_fee']), $rs($r['card_replace']), $rs($r['total']), $rs($r['institute']), $rs($r['expenses']), $rs($r['net']),
         ])->all();
         $t = $data['totals'];
-        $rows[] = ['Total', $t['receipts'], $rs($t['admission']), $rs($t['class_fee']), $rs($t['card_replace']), $rs($t['total']), $rs($t['expenses']), $rs($t['net'])];
+        $rows[] = ['Total', $t['receipts'], $rs($t['admission']), $rs($t['class_fee']), $rs($t['card_replace']), $rs($t['total']), $rs($t['institute']), $rs($t['expenses']), $rs($t['net'])];
 
-        return Export::respond($request, $title, ['Date', 'Receipts', 'Admission (Rs.)', 'Class fees (Rs.)', 'Card replace (Rs.)', 'Income (Rs.)', 'Expenses (Rs.)', 'Profit (Rs.)'], $rows, [16, 10, 16, 16, 18, 16, 16, 16], wide: true);
+        return Export::respond($request, $title, ['Date', 'Receipts', 'Admission (Rs.)', 'Class fees (Rs.)', 'Card replace (Rs.)', 'Income (Rs.)', 'Institute share (Rs.)', 'Expenses (Rs.)', 'Profit (Rs.)'], $rows, [16, 10, 15, 15, 15, 15, 16, 15, 15], wide: true);
     }
 }

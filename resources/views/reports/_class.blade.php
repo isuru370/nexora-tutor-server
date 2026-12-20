@@ -29,6 +29,9 @@
     <div class="col-span-2 bg-white px-3 py-3 text-center sm:col-span-1">
         <div class="text-xl font-bold">Rs. {{ $rs($data['collected']) }}</div>
         <div class="text-[11px] text-navy-500">{{ $data['monthly'] ? \Carbon\Carbon::createFromFormat('Y-m', $data['month'])->format('M').' fee collected' : 'Class day fees collected' }}</div>
+        @if ($data['institute'] > 0)
+            <div class="mt-1 text-[11px] font-medium text-navy-700">You Rs. {{ $rs($data['tutor_share']) }} · Institute Rs. {{ $rs($data['institute']) }}</div>
+        @endif
     </div>
 </div>
 

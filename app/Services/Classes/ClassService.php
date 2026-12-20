@@ -44,6 +44,7 @@ class ClassService
                 'name' => $data['name'],
                 'grade_id' => $this->gradeId($data['grade'] ?? null),
                 'subject_id' => $this->subjectId($data['subject'] ?? null),
+                'tutor_percent' => self::percent($data),
             ]);
 
             foreach (array_values($data['categories']) as $i => $item) {
@@ -109,6 +110,8 @@ class ClassService
                 'name' => $data['name'],
                 'grade_id' => $this->gradeId($data['grade'] ?? null),
                 'subject_id' => $this->subjectId($data['subject'] ?? null),
+                // Counts for payments from now on (old receipts keep their split)
+                'tutor_percent' => array_key_exists('tutor_percent', $data) ? self::percent($data) : $class->tutor_percent,
             ]);
 
             $existing = $class->categories()->where('is_active', true)->with('schedules', 'feeOptions')->get()->keyBy('id');
@@ -268,5 +271,13 @@ class ClassService
         $name = trim((string) $name);
 
         return $name === '' ? null : Subject::query()->firstOrCreate(['name' => $name])->id;
+    }
+
+    /** The tutor's share: empty = 100 (no institute) */
+    private static function percent(array $data): float
+    {
+        $p = $data['tutor_percent'] ?? null;
+
+        return $p === null || $p === '' ? 100.0 : round(max(1, min(100, (float) $p)), 2);
     }
 }
