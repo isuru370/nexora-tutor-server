@@ -119,6 +119,7 @@ Route::prefix('v1')->group(function () {
             Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student');
             Route::post('students/{student}/active', [StudentController::class, 'active'])->whereNumber('student');
             Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student');
+            Route::get('students/{student}/history', [StudentController::class, 'history'])->whereNumber('student');
             Route::post('students/{student}/replace-card', [StudentController::class, 'replaceCard'])->whereNumber('student');
         });
     });
