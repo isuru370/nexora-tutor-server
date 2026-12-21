@@ -12,12 +12,26 @@ class Enrollment extends Model
     use BelongsToTenant;
 
     protected $fillable = [
-        'client_uuid', 'student_id', 'tutor_class_id', 'class_category_id', 'fee_option_id', 'free_card', 'is_active', 'added_by',
+        'client_uuid', 'student_id', 'tutor_class_id', 'class_category_id', 'fee_option_id', 'free_card', 'fee_from', 'was_free', 'is_active', 'added_by',
     ];
 
     protected function casts(): array
     {
-        return ['free_card' => 'boolean', 'is_active' => 'boolean'];
+        return ['free_card' => 'boolean', 'was_free' => 'boolean', 'fee_from' => 'date', 'is_active' => 'boolean'];
+    }
+
+    /**
+     * Free on this class day ("2027-01-09") or month ("2027-01")? Before the
+     * last fee change the old setting counts.
+     */
+    public function freeOn(string $dayOrMonth): bool
+    {
+        if (! $this->fee_from) {
+            return (bool) $this->free_card;
+        }
+        $from = strlen($dayOrMonth) === 7 ? $this->fee_from->format('Y-m') : $this->fee_from->toDateString();
+
+        return $dayOrMonth < $from ? (bool) $this->was_free : (bool) $this->free_card;
     }
 
     public function student(): BelongsTo
@@ -56,6 +70,8 @@ class Enrollment extends Model
             'fee_option_name' => $this->feeOption?->name,
             'amount' => $this->free_card ? 0.0 : (float) ($this->feeOption?->amount ?? 0),
             'free_card' => $this->free_card,
+            // The last fee change (null = never changed)
+            'fee_from' => $this->fee_from?->toDateString(),
         ];
     }
 }

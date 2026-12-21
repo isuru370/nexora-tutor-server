@@ -156,7 +156,7 @@ class Reports
             $fee = (float) ($e->feeOption?->amount ?? 0);
 
             $status = match (true) {
-                (bool) $e->free_card => 'free',
+                $monthly ? $e->freeOn($month) && $paid->isEmpty() : (bool) $e->free_card => 'free',
                 $monthly && $paid->isNotEmpty() => 'paid',
                 ! $monthly && $present > 0 && $paid->count() >= $present => 'paid',
                 ! $monthly && $paid->isNotEmpty() => 'part',
@@ -363,7 +363,7 @@ class Reports
         $fees = app(ClassFeeService::class);
         $students = \App\Models\Student::query()
             ->where('is_active', true)
-            ->whereHas('enrollments', fn ($q) => $q->where('is_active', true)->where('free_card', false)
+            ->whereHas('enrollments', fn ($q) => $q->where('is_active', true)
                 ->when($classId, fn ($w) => $w->where('tutor_class_id', $classId)))
             ->orderBy('initial_name')
             ->get();
@@ -372,7 +372,7 @@ class Reports
         $all = $fees->statusMany($students);
         foreach ($students as $student) {
             foreach ($all[$student->id] ?? [] as $c) {
-                if ($c['free_card'] || $c['due'] === 0 || ($classId && $c['class_id'] !== $classId)) {
+                if ($c['due'] === 0 || ($classId && $c['class_id'] !== $classId)) {
                     continue;
                 }
                 $due = $c['fee_type'] === 'monthly'

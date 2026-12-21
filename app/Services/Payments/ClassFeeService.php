@@ -133,7 +133,8 @@ class ClassFeeService
         $out = [];
         foreach ($enrollments as $e) {
             $cat = $e->category;
-            $amount = $e->free_card ? 0.0 : (float) ($e->feeOption?->amount ?? 0);
+            // The fee option's amount (kept with a free card for dues from before it)
+            $amount = (float) ($e->feeOption?->amount ?? 0);
             $days = $came->get($e->class_category_id, collect());
             $row = [
                 'enrollment_id' => $e->id,
@@ -159,7 +160,7 @@ class ClassFeeService
                     $receipt = $paid->get($key);
 
                     $status = match (true) {
-                        $row['free_card'] => 'free',
+                        $e->freeOn($month) && $receipt === null => 'free',
                         $receipt !== null => 'paid',
                         $month > $current => 'advance',
                         $tenant?->payment_no_attendance && $count === 0 && $month < $current => 'no_attendance',
@@ -185,14 +186,15 @@ class ClassFeeService
                 foreach ($days as $d) {
                     $receipt = $paid->get(self::dayKey((int) $d->class_session_id));
                     $date = CarbonImmutable::parse(substr((string) $d->date, 0, 10));
+                    $free = $e->freeOn($date->toDateString()) && ! $receipt;
                     $row['days'][] = [
                         'session_id' => (int) $d->class_session_id,
                         'date' => $date->toDateString(),
                         'label' => $date->format('D j M Y'),
-                        'status' => $row['free_card'] ? 'free' : ($receipt ? 'paid' : 'due'),
+                        'status' => $free ? 'free' : ($receipt ? 'paid' : 'due'),
                         'receipt_no' => $receipt,
                     ];
-                    if (! $row['free_card'] && ! $receipt) {
+                    if (! $free && ! $receipt) {
                         $row['due']++;
                     }
                     if ($receipt) {
@@ -237,9 +239,6 @@ class ClassFeeService
             if (! $row) {
                 throw ValidationException::withMessages(['items' => 'This class is not one of '.$student->initial_name.'\'s classes.']);
             }
-            if ($row['free_card']) {
-                throw ValidationException::withMessages(['items' => $row['class_name'].' · '.$row['category_name'].' is a free card: nothing to pay.']);
-            }
             $name = $row['class_name'].' · '.$row['category_name'];
 
             if ($row['fee_type'] === 'monthly') {
@@ -250,6 +249,9 @@ class ClassFeeService
                 }
                 if ($info['status'] === 'paid' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is already paid ('.$info['receipt_no'].').']);
+                }
+                if ($info['status'] === 'free') {
+                    throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is a free card month: nothing to pay.']);
                 }
                 // "No attendance" months can still be paid: the app / web only warns
                 $key = self::monthKey($row['category_id'], $month);
@@ -265,6 +267,9 @@ class ClassFeeService
                 }
                 if ($info['status'] === 'paid' && ! $offline) {
                     throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is already paid ('.$info['receipt_no'].').']);
+                }
+                if ($info['status'] === 'free') {
+                    throw ValidationException::withMessages(['items' => $name.': '.$info['label'].' is a free card day: nothing to pay.']);
                 }
                 $key = self::dayKey($sessionId);
                 $lines[$key] = $this->line($row, $key, $name.' · '.$info['label'], ['class_session_id' => $sessionId]);
@@ -306,12 +311,12 @@ class ClassFeeService
     public function feeFor(Enrollment $enrollment, ClassSession $session): array
     {
         $enrollment->loadMissing('feeOption', 'category');
-        $amount = $enrollment->free_card ? 0.0 : (float) ($enrollment->feeOption?->amount ?? 0);
-        if ($enrollment->free_card) {
+        $amount = (float) ($enrollment->feeOption?->amount ?? 0);
+        $monthly = $enrollment->category?->fee_type === 'monthly';
+        if ($enrollment->freeOn($monthly ? $session->date->format('Y-m') : $session->date->toDateString())) {
             return ['free' => true, 'paid' => true, 'label' => 'Free card', 'amount' => 0.0];
         }
 
-        $monthly = $enrollment->category?->fee_type === 'monthly';
         $month = $session->date->format('Y-m');
         $key = $monthly ? self::monthKey($enrollment->class_category_id, $month) : self::dayKey($session->id);
         $paid = $this->paidItems($enrollment->student_id)->has($key);

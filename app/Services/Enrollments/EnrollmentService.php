@@ -55,6 +55,38 @@ class EnrollmentService
         ]);
     }
 
+    /**
+     * Change the student's fee in this class: another fee option (Normal ->
+     * Half) or a free card on / off. It counts from today: payments from now
+     * use the new fee; months and class days before today keep the old free
+     * card setting.
+     */
+    public function changeFee(Enrollment $enrollment, ?int $feeOptionId, bool $freeCard): Enrollment
+    {
+        $feeOption = $feeOptionId
+            ? FeeOption::query()->where('class_category_id', $enrollment->class_category_id)->find($feeOptionId)
+            : null;
+        if ($feeOptionId && ! $feeOption) {
+            throw ValidationException::withMessages(['fee_option_id' => 'Choose a fee option of this class.']);
+        }
+        if (! $freeCard && ! $feeOption) {
+            throw ValidationException::withMessages(['fee_option_id' => 'Choose a fee option (or turn on Free card).']);
+        }
+
+        $changes = [
+            // A free card keeps the old option: its amount is used for dues from before
+            'fee_option_id' => $feeOption?->id ?? $enrollment->fee_option_id,
+            'free_card' => $freeCard,
+        ];
+        if ($freeCard !== (bool) $enrollment->free_card) {
+            $changes['fee_from'] = now(\App\Services\Reports\Reports::tz())->toDateString();
+            $changes['was_free'] = (bool) $enrollment->free_card;
+        }
+        $enrollment->update($changes);
+
+        return $enrollment->fresh(['tutorClass', 'category', 'feeOption']);
+    }
+
     /** The student's classes, newest first */
     public function forStudent(Student $student)
     {
