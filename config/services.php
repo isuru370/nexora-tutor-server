@@ -56,6 +56,8 @@ return [
         'chrome_path' => env('CHROME_PATH'),
         // Shown to tutors: "call Nexora" (e.g. when ID cards run low)
         'contact_phone' => env('NEXORA_CONTACT_PHONE', '0768971213'),
+        // The Play Store link on the home page (empty = the button is hidden)
+        'play_url' => env('NEXORA_PLAY_URL'),
         // "Today" for class days (past days cannot be changed)
         'timezone' => env('NEXORA_TIMEZONE', 'Asia/Colombo'),
     ],

@@ -28,11 +28,12 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', fn () => redirect()->route(match (true) {
-    ! auth()->check() => 'login',
-    auth()->user()->isSuperAdmin() => 'admin.index',
-    default => 'dashboard',
-}));
+// Home: the public page for visitors; a logged-in tutor goes to the dashboard
+Route::get('/', fn () => match (true) {
+    ! auth()->check() => view('home'),
+    auth()->user()->isSuperAdmin() => redirect()->route('admin.index'),
+    default => redirect()->route('dashboard'),
+})->name('home');
 
 // Public pages (Google Play): privacy policy, how to delete an account
 Route::get('privacy', [\App\Http\Controllers\AccountController::class, 'privacy'])->name('privacy');
