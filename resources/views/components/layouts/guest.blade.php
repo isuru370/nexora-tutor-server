@@ -12,7 +12,7 @@
 <body class="min-h-screen bg-navy-50 font-sans text-navy-900 antialiased">
     <main class="flex min-h-screen items-center justify-center px-4 py-10">
         <div class="w-full max-w-md">
-            <img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="mx-auto h-20 w-auto">
+            <a href="{{ route('home') }}" title="Home"><img src="{{ asset('images/nexora-logo.png') }}" alt="Nexora" class="mx-auto h-20 w-auto"></a>
 
             <div class="mt-8 rounded-2xl bg-white p-8 shadow-sm ring-1 ring-navy-100">
                 {{ $slot }}
