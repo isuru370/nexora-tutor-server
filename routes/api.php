@@ -71,6 +71,9 @@ Route::prefix('v1')->group(function () {
             Route::get('fees', [ClassFeeController::class, 'all']);
             Route::get('dashboard', \App\Http\Controllers\Api\V1\DashboardController::class);
             Route::get('reports/class', [\App\Http\Controllers\Api\V1\ReportController::class, 'classMonth']);
+            Route::get('reports/day-attendance', [\App\Http\Controllers\Api\V1\ReportController::class, 'dayAttendance']);
+            Route::get('reports/class-attendance', [\App\Http\Controllers\Api\V1\ReportController::class, 'classAttendance']);
+            Route::get('reports/day-collection', [\App\Http\Controllers\Api\V1\ReportController::class, 'dayCollection']);
             Route::get('reports/file', \App\Http\Controllers\Api\V1\ReportFileController::class)->middleware('throttle:30,1');
             Route::post('web-link', [\App\Http\Controllers\AppLinkController::class, 'create'])->middleware('throttle:30,1');
             Route::get('expenses', [ExpenseController::class, 'index']);
@@ -98,6 +101,7 @@ Route::prefix('v1')->group(function () {
             // Students in classes
             Route::get('enrollments', [EnrollmentController::class, 'index']);
             Route::post('enrollments', [EnrollmentController::class, 'store']);
+            Route::put('enrollments/{enrollment}', [EnrollmentController::class, 'update'])->whereNumber('enrollment');
             Route::get('students/{student}/enrollments', [EnrollmentController::class, 'forStudent'])->whereNumber('student');
             Route::get('receipts', [ReceiptController::class, 'index']);
             Route::get('receipts/{receipt}', [ReceiptController::class, 'show'])->whereNumber('receipt');
@@ -119,6 +123,7 @@ Route::prefix('v1')->group(function () {
             Route::put('students/{student}', [StudentController::class, 'update'])->whereNumber('student');
             Route::post('students/{student}/active', [StudentController::class, 'active'])->whereNumber('student');
             Route::get('students/{student}/photo', [StudentController::class, 'photo'])->whereNumber('student');
+            Route::get('students/{student}/history', [StudentController::class, 'history'])->whereNumber('student');
             Route::post('students/{student}/replace-card', [StudentController::class, 'replaceCard'])->whereNumber('student');
         });
     });

@@ -7,6 +7,8 @@ use App\Http\Requests\StudentRequest;
 use App\Http\Resources\StudentResource;
 use App\Models\Student;
 use App\Services\Cards\CardService;
+use App\Services\Reports\Reports;
+use App\Services\Reports\StudentHistory;
 use App\Services\Students\StudentQuery;
 use App\Services\Students\StudentService;
 use App\Support\CardNumber;
@@ -98,5 +100,13 @@ class StudentController extends Controller
             ->firstOrFail();
 
         return new StudentResource($student);
+    }
+
+    /** GET /students/{id}/history?month=2026-12: attendance per class + payments of the month */
+    public function history(Request $request, int $student, StudentHistory $history): JsonResponse
+    {
+        $month = $request->validate(['month' => ['nullable', 'date_format:Y-m']])['month'] ?? now(Reports::tz())->format('Y-m');
+
+        return response()->json(['data' => $history->month(Student::query()->findOrFail($student), $month)]);
     }
 }

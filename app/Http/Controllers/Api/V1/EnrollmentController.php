@@ -58,6 +58,23 @@ class EnrollmentController extends Controller
         return response()->json(['data' => $enrollment->toApi()], 201);
     }
 
+    /**
+     * PUT /api/v1/enrollments/{id}  {fee_option_id, free_card}
+     * Change the fee (counts from today).
+     */
+    public function update(Request $request, int $enrollment): JsonResponse
+    {
+        $data = $request->validate([
+            'fee_option_id' => ['nullable', 'integer'],
+            'free_card' => ['required', 'boolean'],
+        ]);
+        $model = Enrollment::query()->where('is_active', true)->findOrFail($enrollment);
+
+        return response()->json(['data' => $this->enrollments->changeFee(
+            $model, isset($data['fee_option_id']) ? (int) $data['fee_option_id'] : null, (bool) $data['free_card'],
+        )->toApi()]);
+    }
+
     /** GET /api/v1/enrollments  every active one (the phone keeps a copy for offline attendance) */
     public function index(): JsonResponse
     {

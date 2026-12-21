@@ -202,6 +202,45 @@ class AttendanceTest extends TestCase
             ->assertJsonPath('next_class.start_time', '08:00');
     }
 
+    public function test_student_history_month(): void
+    {
+        $this->at('2027-01-01 09:00');
+        $theory = $this->class['categories'][0];
+        $enrollment = $this->postJson('/api/v1/enrollments', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $this->studentId,
+            'class_category_id' => $theory['id'], 'fee_option_id' => $theory['fee_options'][0]['id'],
+        ])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/receipts/class-fees', [
+            'client_uuid' => (string) Str::uuid(), 'student_id' => $this->studentId,
+            'items' => [['enrollment_id' => $enrollment, 'month' => '2027-01']],
+        ])->assertCreated();
+
+        foreach (['2027-01-09', '2027-01-23'] as $day) {
+            $this->at($day.' 08:15');
+            $session = $this->postJson('/api/v1/attendance/scan', ['card' => 'ST001'])->json('classes.0.session.id');
+            $this->postJson('/api/v1/attendance', [
+                'client_uuid' => (string) Str::uuid(), 'student_id' => $this->studentId, 'class_session_id' => $session,
+            ])->assertCreated();
+        }
+
+        // On the 31st: 5 Saturdays held (2, 9, 16, 23, 30), came on 2
+        $this->at('2027-01-31 12:00');
+        $this->getJson("/api/v1/students/{$this->studentId}/history?month=2027-01")->assertOk()
+            ->assertJsonPath('data.month_label', 'January 2027')
+            ->assertJsonPath('data.held', 5)
+            ->assertJsonPath('data.present', 2)
+            ->assertJsonPath('data.classes.0.class_name', 'Grade 11 Maths')
+            ->assertJsonPath('data.classes.0.absent', 3)
+            ->assertJsonPath('data.classes.0.percent', 40)
+            ->assertJsonPath('data.classes.0.days.1', ['date' => '2027-01-09', 'present' => true])
+            ->assertJsonPath('data.payments.0.total', 2000)
+            ->assertJsonPath('data.paid', 2000);
+
+        // An empty month
+        $this->getJson("/api/v1/students/{$this->studentId}/history?month=2026-11")->assertOk()
+            ->assertJsonPath('data.held', 0)->assertJsonPath('data.payments', []);
+    }
+
     private function enroll(): void
     {
         $theory = $this->class['categories'][0];

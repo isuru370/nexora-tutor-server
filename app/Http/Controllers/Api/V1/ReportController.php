@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassCategory;
 use App\Models\ClassSession;
 use App\Services\Reports\AdmissionReport;
+use App\Services\Reports\DailyReports;
 use App\Services\Reports\Reports;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,5 +68,38 @@ class ReportController extends Controller
             'tutor_share' => $d['tutor_share'],
             'months' => collect(AdmissionReport::months())->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
         ]]);
+    }
+
+    /** GET /reports/day-attendance?date=2026-12-21: each class of the day, who came and who did not */
+    public function dayAttendance(Request $request, DailyReports $reports): JsonResponse
+    {
+        $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? Reports::today()->toDateString();
+
+        return response()->json(['data' => $reports->dayAttendance($date)]);
+    }
+
+    /** GET /reports/class-attendance?category=12&from=2026-12-01&to=2026-12-31: students, most present first */
+    public function classAttendance(Request $request, DailyReports $reports): JsonResponse
+    {
+        $data = $request->validate([
+            'category' => ['required', 'integer'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $from = $data['from'] ?? Reports::today()->startOfMonth()->toDateString();
+        $to = $data['to'] ?? Reports::today()->endOfMonth()->toDateString();
+        if (\Carbon\CarbonImmutable::parse($from)->diffInDays(\Carbon\CarbonImmutable::parse($to)) > 400) {
+            return response()->json(['message' => 'Choose a range of one year or less.'], 422);
+        }
+
+        return response()->json(['data' => $reports->classAttendance(ClassCategory::query()->findOrFail($data['category']), $from, $to)]);
+    }
+
+    /** GET /reports/day-collection?date=2026-12-21: the receipts and money of the day */
+    public function dayCollection(Request $request, DailyReports $reports): JsonResponse
+    {
+        $date = $request->validate(['date' => ['nullable', 'date_format:Y-m-d']])['date'] ?? Reports::today()->toDateString();
+
+        return response()->json(['data' => $reports->dayCollection($date)]);
     }
 }
