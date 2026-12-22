@@ -137,4 +137,63 @@ class ReportController extends Controller
                 ])->values()->all(),
         ]]);
     }
+
+    /**
+     * GET /reports/monthly-profit?month=2026-12: the app's Monthly profit page.
+     *   classes: the month's fees per class (to come, collected, %, institute
+     *            share and the tutor's share)
+     *   money:   money taken in the month (class fees, admissions, cards),
+     *            institute share, the tutor's income, expenses, profit
+     *   expenses: the month's expenses, and how much more can be added
+     */
+    public function monthlyProfit(Request $request): JsonResponse
+    {
+        $month = $request->validate(['month' => ['nullable', 'date_format:Y-m']])['month'] ?? Reports::today()->format('Y-m');
+        $summary = $this->reports->classSummary($month);
+        $income = $this->reports->monthlyIncome($month);
+        $t = $income['totals'];
+        $from = \Carbon\CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', Reports::tz());
+        $expenses = \App\Models\Expense::query()
+            ->whereOnDay('date', '>=', $from->toDateString())->whereOnDay('date', '<=', $from->endOfMonth()->toDateString())
+            ->orderByDesc('date')->orderByDesc('id')->get();
+        $r = fn ($v) => round((float) $v, 2);
+
+        return response()->json(['data' => [
+            'month' => $month,
+            'month_label' => $income['month_label'],
+            'classes' => $summary['rows']
+                ->filter(fn ($row) => $row['students'] > 0 || $row['collected'] > 0)
+                ->map(fn ($row) => [
+                    'category_id' => $row['category']->id,
+                    'name' => $row['name'],
+                    'students' => (int) $row['students'],
+                    'free' => (int) $row['free'],
+                    'expected' => $r($row['expected']),
+                    'collected' => $r($row['collected']),
+                    'percent' => $row['expected'] > 0 ? round(min(100, $row['collected'] * 100 / $row['expected']), 1) : null,
+                    'tutor_percent' => (float) $row['tutor_percent'],
+                    'institute' => $r($row['institute']),
+                    'tutor' => $r($row['collected'] - $row['institute']),
+                ])->values()->all(),
+            'fees' => [
+                'expected' => $r($summary['expected']),
+                'collected' => $r($summary['collected']),
+                'percent' => $summary['expected'] > 0 ? round(min(100, $summary['collected'] * 100 / $summary['expected']), 1) : null,
+            ],
+            'money' => [
+                'class_fees' => $r($t['class_fee'] ?? 0),
+                'admissions' => $r($t['admission'] ?? 0),
+                'cards' => $r($t['card_replace'] ?? 0),
+                'total' => $r($t['total']),
+                'institute' => $r($t['institute']),
+                'income' => $r($t['tutor']),
+                'expenses' => $r($t['expenses']),
+                'profit' => $r($t['net']),
+            ],
+            'expenses' => $expenses->map->toApi()->values(),
+            'expense_categories' => \App\Models\Expense::categoryNames(),
+            // Expenses cannot be more than the tutor's income of the month
+            'can_add' => $r(max(0, $t['tutor'] - $t['expenses'])),
+        ]]);
+    }
 }

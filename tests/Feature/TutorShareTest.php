@@ -95,6 +95,29 @@ class TutorShareTest extends TestCase
         $this->withSession([])->actingAs($teacher)->get('/reports/income?month=2027-01')->assertOk()
             ->assertSee('Your share')->assertSee('Institute share')->assertSee('Rs. 1,500.00');
 
+        // Monthly profit (January): both payments were made in January:
+        // Rs 2000 taken, institute 200 + 300, the tutor 1500. January's fee: 1000 (800 / 200)
+        $this->getJson('/api/v1/reports/monthly-profit?month=2027-01')->assertOk()
+            ->assertJsonPath('data.money.total', 2000)
+            ->assertJsonPath('data.money.institute', 500)
+            ->assertJsonPath('data.money.income', 1500)
+            ->assertJsonPath('data.classes.0.name', 'Institute Maths · Theory')
+            ->assertJsonPath('data.classes.0.collected', 1000)
+            ->assertJsonPath('data.classes.0.institute', 200)
+            ->assertJsonPath('data.classes.0.tutor', 800)
+            ->assertJsonPath('data.classes.0.tutor_percent', 70) // the class is at 70% now
+            ->assertJsonPath('data.can_add', 1500);
+
+        // Expenses: not more than the tutor's income (1500, not the 2000 taken)
+        $this->postJson('/api/v1/expenses', ['date' => '2027-01-10', 'category' => 'Hall rent', 'amount' => 1600])
+            ->assertStatus(422)->assertJsonValidationErrors('amount');
+        $this->postJson('/api/v1/expenses', ['date' => '2027-01-10', 'category' => 'Hall rent', 'amount' => 500])->assertCreated();
+        $this->getJson('/api/v1/reports/monthly-profit?month=2027-01')->assertOk()
+            ->assertJsonPath('data.money.expenses', 500)
+            ->assertJsonPath('data.money.profit', 1000)
+            ->assertJsonPath('data.can_add', 1000)
+            ->assertJsonPath('data.expenses.0.category', 'Hall rent');
+
         // Empty = 100%
         unset($body['tutor_percent'], $body['categories'][0]['id'], $body['categories'][0]['fee_options'][0]['id']);
         $body['name'] = 'Home class';

@@ -407,7 +407,7 @@ class Reports
         $start = CarbonImmutable::createFromFormat('Y-m-d', $month.'-01', self::tz())->startOfDay();
         $end = $start->endOfMonth();
 
-        $categories = ClassCategory::query()->with('tutorClass:id,name')->get()
+        $categories = ClassCategory::query()->with('tutorClass:id,name,tutor_percent')->get()
             ->sortBy(fn ($c) => ($c->tutorClass->name ?? '').' '.$c->name)->values();
         $sheets = $this->classMonthMany($categories, $month);
 
@@ -437,6 +437,8 @@ class Reports
                     'paid' => $data['counts']['paid'] ?? 0,
                     'expected' => $expected,
                     'collected' => $data['collected'],
+                    'institute' => (float) ($data['institute'] ?? 0),
+                    'tutor_percent' => (float) ($cat->tutorClass->tutor_percent ?? 100),
                     'due' => max(0, $expected - $data['collected']),
                 ];
             })->values();
