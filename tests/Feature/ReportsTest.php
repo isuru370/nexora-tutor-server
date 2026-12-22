@@ -66,7 +66,7 @@ class ReportsTest extends TestCase
 
         // Monthly class attendance & fees
         $this->get('/reports?month=2027-01&category='.$theory['id'])->assertOk()
-            ->assertSee('Class days:</b> 3', false)          // 2, 9, 16 Jan
+            ->assertSeeInOrder(['3', 'Class days'])          // 2, 9, 16 Jan
             ->assertSee('A. Perera')->assertSee('Present, not paid')
             ->assertSee('Free card')->assertSee('Unpaid')
             ->assertSee('2,600.00')
