@@ -6,7 +6,7 @@
         'income' => ['month' => $f['month']],
         'daily-attendance' => ['from' => $f['from']->toDateString(), 'to' => $f['to']->toDateString(), 'class' => $f['class']],
         'daily-income' => ['from' => $f['from']->toDateString(), 'to' => $f['to']->toDateString()],
-        'summary' => ['month' => $f['month']],
+        'summary' => ['month' => $f['month'], 'class' => $f['class']],
         'dues', 'students' => ['class' => $f['class']],
     }) + array_filter(['q' => $f['q']]);
 @endphp
@@ -51,7 +51,7 @@
                 </select>
             </label>
         @endif
-        @if (in_array($tab, ['dues', 'students'], true))
+        @if (in_array($tab, ['dues', 'students', 'summary'], true))
             <label class="block sm:min-w-64">
                 <span class="{{ $label }}">Class</span>
                 <select name="class" onchange="this.form.submit()" class="{{ $select }} w-full">

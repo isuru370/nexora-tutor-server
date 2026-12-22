@@ -70,7 +70,10 @@ class ReportController extends Controller
             'students' => $this->reports->studentsByClass($f['class']),
         };
 
-        // Search (screen, PDF and Excel alike)
+        // One class (the Class dropdown), then search (screen, PDF and Excel alike)
+        if ($tab === 'summary' && $f['class']) {
+            $data = $this->onlyClass($data, $f['class']);
+        }
         $data = $this->search($tab, $data, $f['q']);
         $title = $this->title($tab, $f, $data);
 
@@ -147,9 +150,19 @@ class ReportController extends Controller
     public const SEARCH = [
         'dues' => 'Student name or card',
         'students' => 'Student name or card',
-        'summary' => 'Class name',
-        'daily-attendance' => 'Class name',
     ];
+
+    /** Class summary of one class: its categories, and the totals of those */
+    private function onlyClass(array $data, int $classId): array
+    {
+        $data['rows'] = $data['rows']->filter(fn ($r) => $r['category']->tutor_class_id === $classId)->values();
+        foreach (['students', 'expected', 'collected', 'due'] as $k) {
+            $data[$k] = $data['rows']->sum($k);
+        }
+        $data['percent'] = $data['rows']->where('days', '>', 0)->avg('percent') ?? 0.0;
+
+        return $data;
+    }
 
     private function search(string $tab, mixed $data, string $q): mixed
     {
@@ -196,7 +209,7 @@ class ReportController extends Controller
             'income' => 'Monthly income - '.$month,
             'daily-attendance' => 'Daily attendance - '.$range,
             'daily-income' => 'Daily income - '.$range,
-            'summary' => 'Class summary - '.$month,
+            'summary' => 'Class summary - '.$month.$this->className($f['class']),
             'dues' => 'Fee dues - '.now(Reports::tz())->format('j M Y').$this->className($f['class']),
             'students' => 'Students by class'.$this->className($f['class']),
         };

@@ -121,6 +121,11 @@ class ReportsTest extends TestCase
         $this->get('/reports/summary?month=2027-01')->assertOk()
             ->assertSee('Acc 2028 AL · Theory')->assertSee('7,800.00')->assertSee('2,600.00')->assertSee('5,200.00');
         $this->get('/reports/summary?format=xlsx&month=2027-01')->assertOk();
+        // One class from the Class dropdown (no class-name search box any more)
+        $this->get('/reports/summary?month=2027-01&class='.$class['id'])->assertOk()
+            ->assertSee('Acc 2028 AL · Theory')->assertSee('7,800.00')
+            ->assertSee('name="class"', false)->assertDontSee('placeholder="Class name"', false);
+        $this->get('/reports/summary?month=2027-01&class=999999')->assertOk()->assertDontSee('Acc 2028 AL · Theory');
 
         // Fee dues: B and D owe January (A paid, C free card)
         $this->get('/reports/dues')->assertOk()
