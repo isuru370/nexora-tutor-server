@@ -121,6 +121,18 @@ class ReportsTest extends TestCase
         $this->get('/reports/summary?month=2027-01')->assertOk()
             ->assertSee('Acc 2028 AL · Theory')->assertSee('7,800.00')->assertSee('2,600.00')->assertSee('5,200.00');
         $this->get('/reports/summary?format=xlsx&month=2027-01')->assertOk();
+        // The app dashboard: the same numbers per class
+        $this->getJson('/api/v1/reports/fee-summary?month=2027-01')->assertOk()
+            ->assertJsonPath('data.month_label', 'January 2027')
+            ->assertJsonPath('data.expected', 7800)
+            ->assertJsonPath('data.collected', 2600)
+            ->assertJsonPath('data.due', 5200)
+            ->assertJsonPath('data.classes.0.name', 'Acc 2028 AL · Theory')
+            ->assertJsonPath('data.classes.0.students', 4)
+            ->assertJsonPath('data.classes.0.free', 1)
+            ->assertJsonPath('data.classes.0.paid_students', 1);
+        $this->getJson('/api/v1/reports/fee-summary?month=2027-13')->assertStatus(422);
+
         // One class from the Class dropdown (no class-name search box any more)
         $this->get('/reports/summary?month=2027-01&class='.$class['id'])->assertOk()
             ->assertSee('Acc 2028 AL · Theory')->assertSee('7,800.00')

@@ -71,6 +71,7 @@ Route::prefix('v1')->group(function () {
             Route::get('fees', [ClassFeeController::class, 'all']);
             Route::get('dashboard', \App\Http\Controllers\Api\V1\DashboardController::class);
             Route::get('reports/class', [\App\Http\Controllers\Api\V1\ReportController::class, 'classMonth']);
+            Route::get('reports/fee-summary', [\App\Http\Controllers\Api\V1\ReportController::class, 'feeSummary']);
             Route::get('reports/day-attendance', [\App\Http\Controllers\Api\V1\ReportController::class, 'dayAttendance']);
             Route::get('reports/class-attendance', [\App\Http\Controllers\Api\V1\ReportController::class, 'classAttendance']);
             Route::get('reports/day-collection', [\App\Http\Controllers\Api\V1\ReportController::class, 'dayCollection']);

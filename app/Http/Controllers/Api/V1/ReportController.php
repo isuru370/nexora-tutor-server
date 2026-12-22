@@ -102,4 +102,39 @@ class ReportController extends Controller
 
         return response()->json(['data' => $reports->dayCollection($date)]);
     }
+
+    /**
+     * GET /reports/fee-summary?month=2026-12: for the dashboard, each class:
+     * the fees to come from its students (expected), paid (collected) and
+     * still to come (due). Same numbers as the web Class summary.
+     */
+    public function feeSummary(Request $request): JsonResponse
+    {
+        $month = $request->validate(['month' => ['nullable', 'date_format:Y-m']])['month'] ?? Reports::today()->format('Y-m');
+        $d = $this->reports->classSummary($month);
+
+        return response()->json(['data' => [
+            'month' => $month,
+            'month_label' => $d['month_label'],
+            'expected' => round((float) $d['expected'], 2),
+            'collected' => round((float) $d['collected'], 2),
+            'due' => round((float) $d['due'], 2),
+            'students' => (int) $d['students'],
+            'classes' => $d['rows']
+                // Classes with students or money this month
+                ->filter(fn ($r) => $r['students'] > 0 || $r['collected'] > 0)
+                ->map(fn ($r) => [
+                    'category_id' => $r['category']->id,
+                    'class_id' => $r['category']->tutor_class_id,
+                    'name' => $r['name'],
+                    'monthly' => (bool) $r['monthly'],
+                    'students' => (int) $r['students'],
+                    'free' => (int) $r['free'],
+                    'paid_students' => (int) $r['paid'],
+                    'expected' => round((float) $r['expected'], 2),
+                    'collected' => round((float) $r['collected'], 2),
+                    'due' => round((float) $r['due'], 2),
+                ])->values()->all(),
+        ]]);
+    }
 }
