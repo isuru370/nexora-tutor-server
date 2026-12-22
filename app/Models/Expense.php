@@ -42,11 +42,13 @@ class Expense extends Model
         $month = \Carbon\CarbonImmutable::createFromFormat('Y-m-d', substr($date, 0, 10), $tz)->startOfMonth();
         $next = $month->addMonth();
 
-        $income = (float) Receipt::query()
+        // The tutor's income: the money taken, less the institute's share
+        $receipts = Receipt::query()
             ->whereNull('cancelled_at')
             ->where('paid_at', '>=', $month->utc())
-            ->where('paid_at', '<', $next->utc())
-            ->sum('total');
+            ->where('paid_at', '<', $next->utc());
+        $income = (float) (clone $receipts)->sum('total')
+            - (float) ReceiptItem::query()->whereIn('receipt_id', $receipts->select('id'))->sum('institute_amount');
 
         $spent = (float) self::query()
             ->whereOnDay('date', '>=', $month->toDateString())
